@@ -1,0 +1,17 @@
+# images, calibration and logs stay local
+*.tif
+*.tiff
+*.dat
+*.cfcdat
+*.dcm
+*.png
+*.npy
+*.log
+shots/
+ref/
+# vendor binaries are not redistributable
+*.dll
+*.exe
+*.sys
+*.lky
+__pycache__/

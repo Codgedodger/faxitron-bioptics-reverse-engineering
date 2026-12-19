@@ -1,0 +1,27 @@
+[Unit]
+Description=xrayd - BioVision X-ray control service
+After=network-online.target systemd-udev-settle.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=xray
+Group=xray
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/xrayd
+ExecStart=/usr/bin/python3 -m xrayd
+Environment=XRAYD_CONFIG=/etc/xrayd/config.toml
+# VFIO pins the 12.6 MB DMA buffer
+LimitMEMLOCK=64M
+Restart=on-failure
+RestartSec=5
+# shutdown must reach the CX0 in the controller
+KillSignal=SIGINT
+TimeoutStopSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/xrayd
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+# /etc/xrayd/config.toml  (chmod 640, owner root:xray)
+[server]
+host = "192.168.1.50"           # this machine's LAN address only; never expose to the internet
+port = 8740
+token = "CHANGE-ME-generate-with-openssl-rand-hex-24"
+cors_origins = ["*"]            # tighten to your front end's origin when it exists
+
+[hardware]
+pci = "0000:03:04.0"
+serial = "/dev/xray-gen"
+
+[storage]
+data_dir = "/var/lib/xrayd"     # needs Bioptics.cfg (factory geometry) in it
+
+[safety]
+arm_timeout_s = 30
+
+[limits]                        # the API can never exceed these
+kv_min = 10.0
+kv_max = 40.0
+ma_min = 0.1
+ma_max = 1.0
+ms_min = 100
+ms_max = 15000
