@@ -7,9 +7,10 @@ from .decode import decode
 log = logging.getLogger('xrayd.camera')
 BLOCKS = [(0, 0x7FFFFB), (0x7FFFFC, 0x400004)]   # two blocks: the 9056 DMA size register is 23 bits
 
-# Camera-head init: command bursts on 0x4C (a word, then strobes ~16 ms apart). Darks come out the
-# same without them, but the sensor only records X-rays after them. The word value does not matter.
-INIT_BURSTS, INIT_STROBES, INIT_WORD = 3, 13, 0x0000
+# Camera-head init: command words on 0x4C, each followed by strobes ~16 ms apart and an acknowledge
+# read of 0x1C. Darks come out the same without them, but the sensor only records X-rays reliably
+# after them. Word values do not matter; xrayd never repeats one.
+INIT_STROBES = 13
 
 class DetectorError(RuntimeError):
     pass
@@ -20,22 +21,43 @@ class Detector:
         self.card = PlxCard(bdf, log=lambda *a: log.info(' '.join(map(str, a))))
         self.card.alloc_dma()
         self.use_sgl = use_sgl
+        self._word = int(time.time() * 1000) & 0xFFFF or 1
         self.healthy = True
 
-    def arm(self):
-        """Wake the camera interface, reset twice, strobe the command port, then arm
-        (two writes to 0x48 start integration). Returns the arm time.
-        Every reset must be followed by a write of 0 to 0x00, or the camera does not answer."""
+    def _word_next(self):
+        self._word = (self._word * 1103 + 12345) & 0xFFFF or 1
+        return self._word
+
+    def _strobes(self, n):
+        """n command strobes on 0x4C, ~16 ms apart, polling status between them."""
         c = self.card
-        c.setup_local(); c.lw16(0x00, 0)
+        for _ in range(n):
+            time.sleep(0.016); c.lr16(0x20); c.lr16(0x28); c.lw16(0x4C, 0x0001)
+
+    def _command(self, word):
+        """Send a command word, then read 0x1C (acknowledge)."""
+        c = self.card
+        c.lw16(0x4C, word); time.sleep(0.016); c.lr16(0x20); c.lr16(0x1C); c.lr16(0x28)
+
+    def arm(self):
+        """Camera-head init, then arm (two writes to 0x48 start integration). Returns the arm time.
+        Every reset must be followed by a write of 0 to 0x00, or the camera does not answer.
+        The command words' values do not matter, but each must be acknowledged (read 0x1C)."""
+        c = self.card
+        c.setup_local(); c.lw16(0x00, 0); c.lr16(0x00); c.lr16(0x28)
         c.soft_reset(); c.setup_local(); c.lw16(0x00, 0)
-        for _ in range(INIT_BURSTS):                    # command bursts: word, then strobes ~16 ms apart
-            c.lw16(0x4C, 0x0000); c.lw16(0x4C, INIT_WORD)
-            for _ in range(INIT_STROBES):
-                time.sleep(0.016); c.lr16(0x20); c.lr16(0x28); c.lw16(0x4C, 0x0001)
+        c.lw16(0x4C, 0x0000); c.lr16(0x28); c.lw16(0x4C, self._word_next())
+        self._strobes(INIT_STROBES)
+        self._command(self._word_next())
+        c.lw16(0x4C, 0x0000)
+        self._strobes(INIT_STROBES)
+        self._command(self._word_next())
+        c.lw16(0x4C, 0x0001); time.sleep(0.015); c.lr16(0x28)
+        c.lw16(0x4C, self._word_next())
         c.soft_reset(); c.setup_local(); c.lw16(0x00, 0)
-        c.lw16(0x4C, 0x0000); c.lw16(0x4C, 0x0001)
-        c.lr16(0x20); c.lr16(0x28)                      # status reads; values are not needed
+        c.lw16(0x4C, 0x0000); c.lr16(0x28); c.lr16(0x28); c.lw16(0x4C, 0x0001)
+        for _ in range(3): c.lr16(0x20)
+        c.lr16(0x28); c.lr16(0x0C); c.lr16(0x20); c.lr16(0x28)
         c.lw16(0x48, 0x0000); time.sleep(0.016); c.lr16(0x28); c.lw16(0x48, 0x0000)
         return time.time()
 

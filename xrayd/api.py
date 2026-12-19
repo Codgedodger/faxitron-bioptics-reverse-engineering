@@ -42,6 +42,7 @@ class FireBody(BaseModel):
     arm_id: str
     tag: str = Field('', max_length=40)
     frames: int = 1
+    keep_frames: bool = False
 
 class FlatBody(BaseModel):
     arm_id: str
@@ -135,7 +136,7 @@ def create_app(cfg=None):
     @app.post(r + '/shots', status_code=202, dependencies=[Depends(auth)])
     def fire(b: FireBody):
         try:
-            return {'shot_id': ctl.fire(b.arm_id, b.tag, b.frames)}
+            return {'shot_id': ctl.fire(b.arm_id, b.tag, b.frames, b.keep_frames)}
         except Busy as e: raise busy(e)
         except ValueError as e: raise HTTPException(400, str(e))
 
@@ -192,19 +193,21 @@ def create_app(cfg=None):
         return v
 
     @app.get(r + '/shots/{sid}/data.bin', dependencies=[Depends(auth)])
-    def shot_data(sid: str, denoise: float = 1.0, detail: float = 1.0, fine: float = 0.5, equalize: float = 2.0):
+    def shot_data(sid: str, denoise: float = 1.0, detail: float = 1.0, fine: float = 0.5, equalize: float = 2.0, deblur: float = 0.0, denoiser: str = 'classic'):
         """Log attenuation as little-endian uint16 (gzip), attenuation = code * X-Scale.
         denoise/detail/fine 0..3 are baked in here; window, gamma and colour happen in the browser."""
         m = shot_or_404(sid)
         if not m.get('processed'): raise HTTPException(409, 'not processed yet')
         q = lambda v: round(min(max(v, 0.0), 3.0) * 4) / 4
-        denoise, detail, fine, equalize = q(denoise), q(detail), q(fine), q(equalize)
-        path = os.path.join(store.shot_dir(sid), f'data-{denoise:.2f}-{detail:.2f}-{fine:.2f}-{equalize:.2f}.u16.gz')
+        denoise, detail, fine, equalize, deblur = q(denoise), q(detail), q(fine), q(equalize), q(deblur)
+        model = imaging.n2n_model if denoiser == 'learned' else None
+        if denoiser == 'learned' and not model: raise HTTPException(409, 'no learned denoiser trained yet (tools/train_n2n.py)')
+        path = os.path.join(store.shot_dir(sid), f'data-{"n2n" if model else "nlm"}-{denoise:.2f}-{detail:.2f}-{fine:.2f}-{equalize:.2f}-{deblur:.2f}.u16.gz')
         lock = grade_locks.setdefault(path, threading.Lock())
         with lock:
             if not os.path.exists(path):
                 T = store.load_array(sid, 'image.tif')
-                u = grade(T, open_net_of(sid, m), m.get('frames', 1), imaging.alpha, denoise, detail, fine, equalize)
+                u = grade(T, open_net_of(sid, m), m.get('frames', 1), imaging.alpha, denoise, detail, fine, equalize, deblur, imaging.mtf, model)
                 with gzip.open(path + '.tmp', 'wb', compresslevel=1) as f:
                     f.write(u.astype('<u2').tobytes())
                 os.replace(path + '.tmp', path)

@@ -44,10 +44,21 @@ The card is a PLX 9056 (10b5:5406, subsystem 10b5:9056) behind a PEX 8111 PCIe-t
 
 ### Initialisation and exposure (`xrayd/hw/camera.py`)
 
+Before every exposure or dark frame:
+
 1. Write `0x00` = 0. Do a PLX software reset (`CNTRL` bit 30, then EEPROM reload, bit 29), then write `0x00` = 0 again.
-2. Send three command bursts on `0x4C`: a word, then 13 strobes (0x0001) about 16 ms apart. **The sensor only records X-rays after these bursts.** Dark frames look the same without them. The word value does not matter; xrayd sends 0.
-3. Reset again, write `0x00` = 0, then write `0x4C` = 0 followed by 0x0001.
-4. Arm: write `0x48` twice. Integration runs from here until the readout DMA starts.
+2. Command phase on `0x4C`:
+   - Write 0, then a command word.
+   - Send 13 strobes (0x0001) about 16 ms apart, reading `0x20`/`0x28` between them.
+   - Write a second word and **acknowledge it by reading `0x1C`**.
+   - Write 0 again, send another 13 strobes, write a third word and acknowledge it.
+   - Send one strobe, then a fourth word.
+
+   The word values don't matter, but a word must not repeat the previous one, and each must be acknowledged. Without the acknowledge reads, the camera intermittently ignores the arm: the sensor stays in reset and the frame records no X-rays. Darks look almost normal, so test with exposures.
+3. Do another software reset, write `0x00` = 0, write `0x4C` = 0 then 0x0001, and read the status registers.
+4. Arm: write `0x48` twice, about 16 ms apart, with a read of `0x28` between. Integration runs from here until the readout DMA starts.
+
+xrayd also checks every exposed frame. If its brightest pixels are no brighter than a dark frame, it retries once and then reports an error.
 
 The card never receives an exposure time. The host decides when to read out:
 

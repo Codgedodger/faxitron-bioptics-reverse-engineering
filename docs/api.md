@@ -21,7 +21,7 @@ A request without a fresh `arm_id` cannot fire the tube. Limits come from the co
 | DELETE | `/presets/{name}` | | |
 | POST | `/arm` | `{kv, ma, ms}` or `{preset}` | `{arm_id, expires_in, readback}` |
 | POST | `/disarm` | | status |
-| POST | `/shots` | `{arm_id, tag, frames}` | `202 {shot_id}`. `frames` 1–16 exposures are averaged (noise falls as √frames), followed by up to 4 matched darks |
+| POST | `/shots` | `{arm_id, tag, frames, keep_frames}` | `202 {shot_id}`. `frames` 1–16 exposures are averaged (noise falls as √frames), followed by up to 4 matched darks |
 | POST | `/abort` | | status |
 | GET | `/shots` | `?limit=50&before=<id>` | shot metadata list, newest first |
 | GET | `/shots/{id}` | | metadata: kV, mA, ms, beam time, integration time, raw mean, saturation, calibration used, processed flag |
@@ -29,7 +29,7 @@ A request without a fresh `arm_id` cannot fire the tube. Limits come from the co
 | GET | `/shots/{id}/dark.tif` | | matched dark taken right after the shot |
 | GET | `/shots/{id}/image.tif` | | corrected transmission image, float32, sensor geometry applied (1.0 = open beam) |
 | GET | `/shots/{id}/view.png` | `?mode=log\|linear&clahe=true&invert=false&lut=inferno\|jet\|turbo\|viridis\|hot\|bone&width=1536` | 8-bit display image, cached per setting |
-| GET | `/shots/{id}/data.bin` | `?denoise=1&equalize=2&detail=1&fine=0.5` (each 0–3) | gzip little-endian uint16 log attenuation for the viewer; attenuation = code × `X-Scale`, size in `X-Width`/`X-Height`. Cached per setting |
+| GET | `/shots/{id}/data.bin` | `?denoise=1&deblur=1.5&equalize=2&detail=1&fine=0.5` (each 0–3), `&denoiser=classic\|learned` | gzip little-endian uint16 log attenuation for the viewer; attenuation = code × `X-Scale`, size in `X-Width`/`X-Height`. Cached per setting |
 | GET | `/shots/{id}/thumb.png` | | 360 px thumbnail |
 | DELETE | `/shots/{id}` | | deletes the shot and its files |
 | GET | `/calibration` | | current calibration source and stats |
@@ -58,8 +58,10 @@ Every event has `type` and `time`. The first message is `hello`, carrying the fu
 ## Image processing behind `data.bin`
 
 1. **Photon-aware denoise.** The noise model var(S) = (α·S + read²)/frames is measured from the flat calibration. A generalised Anscombe transform makes noise uniform across the image, then a 16-bit non-local-means filter is applied. Dense areas such as CPU packages get cleaned without blurring thin traces.
-2. **Equalize (local tone mapping).** A guided filter (edge-preserving, so no halos) splits attenuation into a large-scale base, a mid layer and fine detail. The base is compressed toward the object's median, so thin board areas and dense packages both land mid-range.
-3. **Local contrast and sharpen** boost the mid layer (components, balls, vias) and the fine layer (edges, traces).
+2. **Deblur.** This undoes the detector's measured blur. The MTF is measured from the noise power spectrum of flat-calibration frames (no test target needed) and inverted with a Wiener filter that backs off where noise would dominate.
+3. **Learned denoiser (optional).** A small U-Net trained with Noise2Noise on your own frame stacks (`keep_frames`), in the same noise-normalised domain. It only ever learns the noise, so it cannot invent structure. Train it with `tools/train_n2n.py`.
+4. **Equalize (local tone mapping).** A guided filter (edge-preserving, so no halos) splits attenuation into a large-scale base, a mid layer and fine detail. The base is compressed toward the object's median, so thin board areas and dense packages both land mid-range.
+5. **Local contrast and sharpen** boost the mid layer (components, balls, vias) and the fine layer (edges, traces).
 
 Window, gamma, density bands, colour maps, inversion, rotation and dual-energy material colouring all run in the browser on the GPU, so the sliders respond instantly.
 

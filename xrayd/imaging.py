@@ -2,6 +2,7 @@
 import os, types, logging
 import numpy as np
 from . import pipeline as xp
+from . import mtf as mtf_mod
 
 log = logging.getLogger('xrayd.imaging')
 FLAT_MIN, FLAT_MAX = 1500, 12000          # usable median net signal for a flat (14-bit detector)
@@ -34,6 +35,15 @@ class Imaging:
         return T, open_net
 
     @property
+    def n2n_model(self):
+        p = os.path.join(self.store.root, 'models', 'n2n.pt')
+        return p if os.path.exists(p) else None
+
+    @property
+    def mtf(self):
+        return self.info.get('mtf') or mtf_mod.DEFAULT
+
+    @property
     def alpha(self):
         """Detector gain in the noise model var(S) = alpha*S + read^2, from the flat calibration."""
         i = self.info
@@ -59,8 +69,14 @@ class Imaging:
         if len(flats) > 1:
             a = flats[0].astype(np.float32) - darks[0]; b = flats[1].astype(np.float32) - darks[1]
             noise = float(np.std((a - b)[good]) / np.sqrt(2) / med)
-        return gain, defects, {'median_net': med, 'defects': int(defects.sum()), 'frames': len(flats),
-                               'relative_noise_per_frame': noise}
+        stats = {'median_net': med, 'defects': int(defects.sum()), 'frames': len(flats), 'relative_noise_per_frame': noise}
+        if len(flats) > 1:
+            try:
+                stats['mtf'] = mtf_mod.measure(((flats[0].astype(np.float32) - darks[0]) / gain).astype(np.float64),
+                                               ((flats[1].astype(np.float32) - darks[1]) / gain).astype(np.float64), defects)
+            except Exception as e:
+                stats['mtf_error'] = str(e)
+        return gain, defects, stats
 
 def render(trans, mode='log', clahe=True, invert=False, lut=None, width=None):
     import cv2

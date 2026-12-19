@@ -10,6 +10,7 @@ Tone: attenuation A is split with an edge-preserving guided filter into a large-
 'equalize' compresses the base so thin and dense regions both land mid-range without halos;
 'detail' and 'fine' boost the other two layers."""
 import numpy as np, cv2
+from .mtf import wiener
 
 A_MAX = 8.0                    # attenuation range encoded (T down to 3.4e-4)
 SCALE = A_MAX / 65535.0        # attenuation per code
@@ -46,12 +47,17 @@ def denoise_photon(T, open_net, frames, alpha, strength):
     S = alpha * np.clip((y / 2.0) ** 2 - c, 0, None)
     return np.clip(S / open_net, 1e-5, None)
 
-def grade(T, open_net, frames=1, alpha=0.38, denoise=1.0, detail=1.0, fine=0.5, equalize=2.0):
+def grade(T, open_net, frames=1, alpha=0.38, denoise=1.0, detail=1.0, fine=0.5, equalize=2.0, deblur=0.0, mtf=None, model=None):
     """T: transmission (1.0 = open beam). open_net: net ADU of the open beam (per averaged frame).
     All strengths 0..3. Returns uint16 codes, attenuation = code * SCALE."""
     T = holes_fill(T.astype(np.float32))
-    if denoise > 0:
+    if denoise > 0 and model:                                     # learned (Noise2Noise) denoiser
+        from . import n2n
+        T = n2n.denoise(T, open_net, frames, alpha, model, min(denoise, 1.0))
+    elif denoise > 0:
         T = denoise_photon(T, open_net, frames, alpha, denoise)
+    if deblur > 0 and mtf:                                         # undo the measured detector blur
+        T = np.clip(wiener(T, mtf, deblur), 1e-5, None)
     A = -np.log(np.clip(T, 1e-5, None)).astype(np.float32)
     if equalize > 0 or detail > 0:
         base = guided(A, 48, 0.25 ** 2)                            # object thickness, edges kept

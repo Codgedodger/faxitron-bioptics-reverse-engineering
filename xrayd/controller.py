@@ -35,6 +35,7 @@ class Controller:
         self.gen_version = self.gen.query('RVER', 'TVER')
         self.gen.send('CX0')
         self.det = Detector(cfg.pci)
+        self._dark_p99 = None
         threading.Thread(target=self._expiry_loop, daemon=True, name='arm-expiry').start()
         log.info('generator %s, detector ready', self.gen_version)
 
@@ -52,7 +53,8 @@ class Controller:
             'last_shot': self.last_shot, 'last_error': self.last_error,
             'generator': {'version': self.gen_version, 'port': self.cfg.serial},
             'detector': {'healthy': self.det.healthy, 'pci': self.cfg.pci},
-            'calibration': self.img.info,
+            'calibration': {k: v for k, v in self.img.info.items() if k != 'mtf'} | ({'mtf50': self.img.info['mtf'].get('mtf50')} if self.img.info.get('mtf') else {}),
+            'learned_denoiser': bool(self.img.n2n_model),
             'limits': vars(self.cfg.limits),
         }
 
@@ -128,7 +130,7 @@ class Controller:
         self.armed = None
         return a
 
-    def fire(self, arm_id, tag='', frames=1):
+    def fire(self, arm_id, tag='', frames=1, keep_frames=False):
         if not 1 <= frames <= 16:
             raise ValueError('frames must be 1-16')
         if not self.hw.acquire(blocking=False):
@@ -139,7 +141,7 @@ class Controller:
             self.hw.release(); raise
         sid = self.store.new_shot_id(tag)
         self._set('exposing', shot_id=sid)
-        threading.Thread(target=self._run, args=(self._shot_job, a, sid, tag, frames), daemon=True, name='expose').start()
+        threading.Thread(target=self._run, args=(self._shot_job, a, sid, tag, frames, keep_frames), daemon=True, name='expose').start()
         return sid
 
     def calibrate_flat(self, arm_id, n=4):
@@ -225,7 +227,14 @@ class Controller:
         raw, beam = self._beam(kv, ma, ms)
         return raw, self.det.dark(beam['integration_ms']), beam
 
-    def _shot_job(self, a, sid, tag, frames=1):
+    def _has_signal(self, raw):
+        """An exposed frame is far brighter than a dark one at its brightest pixels."""
+        p = float(np.percentile(raw[::4, ::4], 99))
+        if self._dark_p99 is None:
+            self._dark_p99 = float(np.percentile(self.det.dark(500)[::4, ::4], 99))
+        return p > self._dark_p99 + 400
+
+    def _shot_job(self, a, sid, tag, frames=1, keep_frames=False):
         """frames exposures averaged, then matched darks (up to 4) averaged."""
         kv, ma, ms = a['kv'], a['ma'], a['ms']
         acc, sat, beams = None, None, []
@@ -235,9 +244,18 @@ class Controller:
                 self._gen_setup(kv, ma, ms)
                 self._set('exposing', shot_id=sid, frame=i + 1, frames=frames)
             raw, beam = self._beam(kv, ma, ms)
+            if not self._has_signal(raw):
+                log.warning('frame %d recorded no X-rays; retrying once', i + 1)
+                self.emit('frame_retry', shot_id=sid, frame=i + 1)
+                time.sleep(BETWEEN_FRAMES_S); self._gen_setup(kv, ma, ms)
+                raw, beam = self._beam(kv, ma, ms)
+                if not self._has_signal(raw):
+                    raise RuntimeError('detector recorded no X-rays twice in a row: check the door and the beam')
             acc = raw.astype(np.float64) if acc is None else acc + raw
             sat = (raw >= DETECTOR_MAX) if sat is None else (sat | (raw >= DETECTOR_MAX))
             beams.append(beam)
+            if keep_frames:
+                self.store.save_array(sid, f'frame_{i:02d}.tif', raw)
             self.emit('frame_done', shot_id=sid, frame=i + 1, frames=frames)
         raw = (acc / frames).astype(np.float32)
         raw[sat] = DETECTOR_MAX                       # any saturated frame marks the pixel

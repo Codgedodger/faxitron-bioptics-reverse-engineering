@@ -43,7 +43,7 @@ Only use this on a cabinet whose shielding and interlocks you have verified. The
 | `xrayd/hw/` | Hardware layer: `plxvfio.py` (user-space PLX 9056 driver over VFIO), `camera.py` (init, arm, readout), `decode.py` (frame format), `generator.py` (serial protocol) |
 | `xrayd/web/index.html` | The web viewer: a single file, WebGL2, no build step |
 | `deploy/` | systemd unit, example config, and `system/` (modprobe, modules-load, udev) |
-| `tools/` | `xrayctl.py` (command-line API client), `grab_dark.py` (bring-up dark grab, no X-rays) |
+| `tools/` | `xrayctl.py` (command-line API client), `grab_dark.py` (bring-up dark grab, no X-rays), `train_n2n.py` (train the learned denoiser) |
 
 ## Install (Ubuntu 26.04)
 
@@ -82,7 +82,9 @@ Open `http://<host>:8740/` and paste the token from `/etc/xrayd/config.toml`. Th
 | Step between sensor halves | 8.0% | 0.0% |
 | Module seam steps | 1.0–1.6% | 0.5–0.6% |
 
-For dense parts such as CPU packages, use 35–40 kV and average 8 frames. The viewer's *Equalize* (HDR) control then shows the package interior and the thin board together.
+For dense parts such as CPU packages, use 35–40 kV and average 8 frames. The viewer's *Equalize* (HDR) control then shows the package interior and the thin board together. *Deblur* undoes the detector blur measured during flat calibration.
+
+**Optional learned denoiser.** Capture 16 frames of any board with `keep_frames` (for example two 8-frame shots), then run `python3 tools/train_n2n.py <shot dirs...> /var/lib/xrayd/models/n2n.pt` (needs `pip install torch`; trains on the CPU in about 25 min). It learns only your detector's noise from pairs of frames (Noise2Noise), so it cannot invent detail.
 
 ## License
 
