@@ -39,7 +39,7 @@ Only use this on a cabinet whose shielding and interlocks you have verified. The
 | --- | --- |
 | `docs/protocol.md` | The hardware protocol: generator commands, camera registers, init, DMA, frame format |
 | `docs/api.md` | The xrayd API: endpoints, events, the two-step exposure rule, image processing |
-| `xrayd/` | The service: `controller.py` (exposure state machine and safety rules), `api.py` (FastAPI), `imaging.py` (calibration), `grading.py` (denoise, tone mapping), `pipeline.py` (dark, gain, defects, geometry), `store.py` |
+| `xrayd/` | The service: `controller.py` (exposure state machine and safety rules), `api.py` (FastAPI), `imaging.py` (calibration), `grading.py` (denoise, tone mapping), `bga.py` (BGA inspection), `mtf.py` (measured blur), `pipeline.py` (dark, gain, defects, geometry), `store.py` |
 | `xrayd/hw/` | Hardware layer: `plxvfio.py` (user-space PLX 9056 driver over VFIO), `camera.py` (init, arm, readout), `decode.py` (frame format), `generator.py` (serial protocol) |
 | `xrayd/web/index.html` | The web viewer: a single file, WebGL2, no build step |
 | `deploy/` | systemd unit, example config, and `system/` (modprobe, modules-load, udev) |
@@ -82,7 +82,7 @@ Open `http://<host>:8740/` and paste the token from `/etc/xrayd/config.toml`. Th
 | Step between sensor halves | 8.0% | 0.0% |
 | Module seam steps | 1.0–1.6% | 0.5–0.6% |
 
-For dense parts such as CPU packages, use 35–40 kV and average 8 frames. The viewer's *Equalize* (HDR) control then shows the package interior and the thin board together. *Deblur* undoes the detector blur measured during flat calibration.
+For dense parts such as CPU packages, use 35–40 kV and average 8 frames, and turn on HDR capture (4×): long exposures are merged in wherever they don't saturate, which cut noise in a CPU package by 1.7× in our test. The viewer's *Equalize* control then shows the package interior and the thin board together, and *Deblur* undoes the detector blur measured during flat calibration. The BGA tool finds the balls of a package and flags size, shape, void, bridge and missing-ball outliers for review.
 
 ## License
 

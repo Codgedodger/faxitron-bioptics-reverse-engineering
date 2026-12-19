@@ -8,7 +8,7 @@
   :root { --bg:#0d0f12; --panel:#15181d; --line:#262a31; --ink:#e6e8eb; --dim:#8d949e; --acc:#ffb547; --red:#e5484d; --ok:#3dd68c; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  #app { display:grid; grid-template-columns: 260px 1fr 280px; grid-template-rows: 44px 1fr; height:100vh; }
+  #app { display:grid; grid-template-columns: 260px 1fr 290px; grid-template-rows: 44px 1fr; height:100vh; }
   header { grid-column:1/4; display:flex; align-items:center; gap:12px; padding:0 14px; border-bottom:1px solid var(--line); background:var(--panel); }
   header h1 { font-size:14px; margin:0; letter-spacing:.04em; }
   .pill { padding:3px 10px; border-radius:99px; background:#222830; color:var(--dim); font-weight:600; font-size:12px; }
@@ -21,12 +21,11 @@
   button.danger { background:var(--red); border-color:var(--red); color:#fff; font-weight:700; }
   aside { background:var(--panel); border-right:1px solid var(--line); overflow:auto; padding:12px; }
   aside.right { border-right:0; border-left:1px solid var(--line); }
-  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:14px 0 8px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:16px 0 8px; }
   h2:first-child { margin-top:0; }
   label { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0; color:var(--dim); }
-  label > span.v { color:var(--ink); font-variant-numeric:tabular-nums; min-width:44px; text-align:right; }
   input[type=number], input[type=text], select { width:100%; background:#0f1216; color:var(--ink); border:1px solid #333a44; border-radius:6px; padding:5px 7px; font:inherit; }
-  .row { display:flex; gap:6px; } .row > * { flex:1; }
+  .row { display:flex; gap:6px; margin:6px 0; } .row > * { flex:1; }
   .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
   .grid3 div { display:flex; flex-direction:column; gap:3px; color:var(--dim); font-size:11px; }
   input[type=range] { width:100%; accent-color: var(--acc); }
@@ -34,10 +33,13 @@
   .slider .top b { color:var(--ink); font-weight:500; font-variant-numeric:tabular-nums; }
   #viewer { position:relative; overflow:hidden; background:#050607; }
   #gl { width:100%; height:100%; display:block; cursor:grab; }
-  #gl.drag { cursor:grabbing; }
-  #hud { position:absolute; left:10px; bottom:10px; background:rgba(0,0,0,.6); padding:5px 9px; border-radius:6px; font-variant-numeric:tabular-nums; color:#cfd3d8; pointer-events:none; }
+  #gl.drag { cursor:grabbing; } #gl.draw { cursor:crosshair; } #gl.split { cursor:ew-resize; }
+  #overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #tools { position:absolute; left:10px; top:10px; display:flex; gap:4px; background:rgba(0,0,0,.6); padding:4px; border-radius:8px; }
+  #tools button { padding:4px 9px; font-size:12px; } #tools button.on { background:var(--acc); color:#1a1200; border-color:var(--acc); }
+  #hud { position:absolute; left:10px; bottom:10px; background:rgba(0,0,0,.6); padding:5px 9px; border-radius:6px; font-variant-numeric:tabular-nums; color:#cfd3d8; pointer-events:none; white-space:pre; }
   #busy { position:absolute; right:12px; top:10px; background:rgba(0,0,0,.65); padding:5px 10px; border-radius:6px; display:none; }
-  #empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); }
+  #empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); pointer-events:none; }
   #shots { display:flex; flex-direction:column; gap:8px; }
   .shot { display:grid; grid-template-columns: 72px 1fr auto; gap:8px; align-items:center; padding:5px; border:1px solid transparent; border-radius:8px; cursor:pointer; }
   .shot:hover { background:#1b1f25; } .shot.sel { border-color:var(--acc); background:#1d1a12; }
@@ -53,6 +55,9 @@
   #hist { width:100%; height:56px; display:block; background:#0f1216; border-radius:6px; border:1px solid #262a31; }
   .chk { justify-content:flex-start; color:var(--ink); } .chk input { margin:0; }
   .note { color:var(--dim); font-size:11px; }
+  .kv { display:grid; grid-template-columns:1fr auto; gap:2px 10px; font-size:12px; margin:6px 0; }
+  .kv span { color:var(--dim); } .kv b { font-weight:500; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
   #armbox { margin-top:8px; display:none; padding:8px; border-radius:8px; background:#2a2210; border:1px solid #5a4614; }
   #login { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; z-index:10; }
   #login div { background:var(--panel); padding:20px; border-radius:10px; width:360px; border:1px solid var(--line); }
@@ -75,10 +80,12 @@
       <div>mA<input type="number" id="ma" step="0.1" min="0.1" max="1" value="1"></div>
       <div>ms<input type="number" id="ms" step="100" min="100" max="15000" value="3000"></div>
     </div>
-    <div class="row" style="margin-top:6px">
-      <div><span class="note">Frames (average)</span><input type="number" id="frames" min="1" max="16" value="4"></div>
-      <div><span class="note">Tag</span><input type="text" id="tag" maxlength="40" placeholder="board"></div>
+    <div class="grid3" style="margin-top:6px">
+      <div>Frames<input type="number" id="frames" min="1" max="16" value="4"></div>
+      <div title="Also take half as many exposures this many times longer, and merge them: dense parts get far less noise">HDR<select id="hdr"><option value="0">off</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
+      <div>Tag<input type="text" id="tag" maxlength="40" placeholder="board"></div>
     </div>
+    <div class="note" id="hdrNote" style="margin-top:4px"></div>
     <div class="row" style="margin-top:8px"><button class="primary" id="arm">Arm</button></div>
     <div id="armbox">
       <div style="margin-bottom:6px">Armed: <b id="armtxt"></b> · <span id="armleft"></span>s</div>
@@ -91,12 +98,24 @@
 
   <main id="viewer">
     <canvas id="gl"></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="tools">
+      <button data-tool="pan" class="on" title="Pan and zoom (P). Shift-drag or middle-drag pans in any tool">Pan</button>
+      <button data-tool="ruler" title="Measure a distance (M)">Ruler</button>
+      <button data-tool="box" title="Mark a region (B)">Box</button>
+      <button data-tool="text" title="Add a note (T)">Note</button>
+      <button data-tool="bga" title="Drag a box around one BGA package to check its balls (G)">BGA</button>
+    </div>
     <div id="empty">Select a shot</div>
     <div id="hud"></div>
     <div id="busy">processing…</div>
   </main>
 
   <aside class="right">
+    <h2>Look</h2>
+    <div class="row"><select id="look"><option value="">saved looks…</option></select></div>
+    <div class="row"><button id="lookSave">Save look</button><button id="lookDel">Delete</button></div>
+    <label class="chk"><input type="checkbox" id="lookAuto" checked> Auto window when applied</label>
     <h2>Colour</h2>
     <div id="luts"></div>
     <h2>Tone</h2>
@@ -111,14 +130,32 @@
     <h2>Processing (server)</h2>
     <div class="slider"><div class="top"><span>Denoise</span><b id="denoiseV"></b></div><input type="range" id="denoise" min="0" max="12" value="4"></div>
     <div class="slider"><div class="top"><span>Deblur (measured)</span><b id="deblurV"></b></div><input type="range" id="deblur" min="0" max="12" value="6"></div>
-    <div class="slider"><div class="top"><span>Equalize (HDR)</span><b id="equalizeV"></b></div><input type="range" id="equalize" min="0" max="12" value="8"></div>
+    <div class="slider"><div class="top"><span>Equalize</span><b id="equalizeV"></b></div><input type="range" id="equalize" min="0" max="12" value="8"></div>
     <div class="slider"><div class="top"><span>Local contrast</span><b id="detailV"></b></div><input type="range" id="detail" min="0" max="12" value="4"></div>
     <div class="slider"><div class="top"><span>Sharpen</span><b id="fineV"></b></div><input type="range" id="fine" min="0" max="12" value="2"></div>
+    <h2>Compare</h2>
+    <label>Swipe with <select id="cmpshot" style="width:160px"><option value="">off</option></select></label>
+    <div class="note">Drag the orange divider in the image. Left: this shot, right: the other, same look.</div>
+    <h2>Measure</h2>
+    <label>Magnification <input type="number" id="mag" step="0.01" min="1" max="100" value="1" style="width:90px"></label>
+    <div class="note" id="scaleNote"></div>
+    <div class="row"><button id="notesClear">Clear notes</button></div>
+    <div class="note">Right-click a note to delete it, Ctrl+Z undoes the last one. Notes are saved with the shot.</div>
+    <h2>BGA inspection</h2>
+    <div class="grid3">
+      <div>Void limit %<input type="number" id="bgaVoid" min="1" max="90" value="25"></div>
+      <div>Size tol %<input type="number" id="bgaSize" min="2" max="60" value="20"></div>
+      <div>Roundness<input type="number" id="bgaRound" min="0.3" max="1" step="0.05" value="0.65"></div>
+    </div>
+    <div id="bgaSum" class="note" style="margin-top:6px">Pick the BGA tool and drag a box around one package.</div>
+    <label class="chk"><input type="checkbox" id="bgaShow" checked> Show results on the image</label>
+    <div class="row"><button id="bgaRerun" disabled>Re-run</button><button id="bgaCsv" disabled>Download CSV</button></div>
     <h2>Dual energy (material colour)</h2>
     <label>Low-kV shot <select id="lowshot" style="width:160px"><option value="">off</option></select></label>
     <div class="slider"><div class="top"><span>Material contrast</span><b id="matV"></b></div><input type="range" id="mat" min="10" max="300" value="100"></div>
     <div class="note">Shoot the same scene twice (e.g. 25 kV and 40 kV). Hue follows atomic number: orange light elements, green mid, blue heavy metals.</div>
     <h2>Export</h2>
+    <label class="chk"><input type="checkbox" id="expNotes" checked> Include notes and BGA marks</label>
     <div class="row"><button id="save">Save PNG (full res)</button></div>
   </aside>
 </div>
@@ -135,6 +172,7 @@
 const API = '/api/v1';
 const $ = id => document.getElementById(id);
 let TOKEN = localStorage.getItem('xrayd_token') || '';
+const DPR = () => window.devicePixelRatio || 1;
 
 // ---------------------------------------------------------------- API
 async function api(method, path, body) {
@@ -142,12 +180,16 @@ async function api(method, path, body) {
                                       body: body === undefined ? undefined : JSON.stringify(body) });
   if (r.status === 401) { showLogin(); throw new Error('token'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || r.statusText);
+  if (!r.ok) { const e = new Error(typeof j.detail === 'string' ? j.detail : r.statusText); e.status = r.status; throw e; }
   return j;
 }
 function showLogin() { $('login').style.display = 'flex'; }
 $('tokgo').onclick = () => { TOKEN = $('tok').value.trim(); localStorage.setItem('xrayd_token', TOKEN); $('login').style.display = 'none'; boot(); };
 function msg(t, bad) { $('msg').textContent = t; $('msg').style.color = bad ? '#ff9a9c' : ''; }
+async function download(path, name) {
+  const r = await fetch(API + path, { headers: { 'Authorization': 'Bearer ' + TOKEN } }); if (!r.ok) return msg('download failed', true);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click();
+}
 
 // ---------------------------------------------------------------- colour maps
 const LUTS = {
@@ -180,7 +222,7 @@ function lutPixels(stops, n = 256) {
 }
 
 // ---------------------------------------------------------------- WebGL
-const canvas = $('gl');
+const canvas = $('gl'), ov = $('overlay'), ox = ov.getContext('2d');
 const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: false, antialias: false });
 if (!gl) alert('WebGL2 is required');
 const VS = `#version 300 es
@@ -188,9 +230,9 @@ in vec2 p; out vec2 v; void main(){ v = p*0.5+0.5; gl_Position = vec4(p,0.,1.); 
 const FS = `#version 300 es
 precision highp float;
 in vec2 v; out vec4 o;
-uniform sampler2D uA, uB, uC, uLut;
+uniform sampler2D uA, uB, uC, uD, uLut;
 uniform vec2 uView, uImg, uPan; uniform float uZoom; uniform int uRot; uniform bool uFlip;
-uniform float uLo, uHi, uGamma, uBands, uMat, uR0, uR1; uniform bool uInvert, uDual, uFull;
+uniform float uLo, uHi, uGamma, uBands, uMat, uR0, uR1, uSplit; uniform bool uInvert, uDual, uFull, uCmp;
 vec3 hsv(float h, float s, float val){ vec3 k = clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); return val*mix(vec3(1.),k,s); }
 void main(){
   vec2 q;
@@ -205,13 +247,14 @@ void main(){
   if (uFlip) q.x = 1. - q.x;
   vec2 t = q;                                            // rotate back to image uv
   if (uRot == 1) t = vec2(q.y, 1.-q.x); else if (uRot == 2) t = vec2(1.-q.x, 1.-q.y); else if (uRot == 3) t = vec2(1.-q.y, q.x);
-  float a = texture(uA, t).r;
+  bool other = uCmp && v.x > uSplit;
+  float a = other ? texture(uD, t).r : texture(uA, t).r;
   float x = clamp((a - uLo) / max(uHi - uLo, 1e-4), 0., 1.);
   x = pow(x, uGamma);
   if (uBands > 0.5) x = (floor(x * uBands) + 0.5) / uBands;
   if (uInvert) x = 1. - x;
   vec3 c;
-  if (uDual) {
+  if (uDual && !other) {
     float b = texture(uB, t).r;                          // low-kV attenuation, ungraded
     float h = texture(uC, t).r;                          // high-kV attenuation, ungraded
     float r = b / max(h, 0.02);                          // higher for heavier elements
@@ -231,15 +274,18 @@ gl.useProgram(prog);
 const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
 const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = n => gl.getUniformLocation(prog, n);
-function mkTex(unit) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+function setFilter(tex, unit, f) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); }
+function mkTex(unit) { const t = gl.createTexture(); setFilter(t, unit, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
-const texA = mkTex(0), texB = mkTex(1), texL = mkTex(2), texC = mkTex(4);
-gl.uniform1i(U('uA'), 0); gl.uniform1i(U('uB'), 1); gl.uniform1i(U('uLut'), 2); gl.uniform1i(U('uC'), 4);
+const texA = mkTex(0), texB = mkTex(1), texL = mkTex(2), texC = mkTex(4), texD = mkTex(5);
+gl.uniform1i(U('uA'), 0); gl.uniform1i(U('uB'), 1); gl.uniform1i(U('uLut'), 2); gl.uniform1i(U('uC'), 4); gl.uniform1i(U('uD'), 5);
 
 // ---------------------------------------------------------------- state
-const S = { shot: null, w: 0, h: 0, A: null, B: null, C: null, zoom: 1, pan: [0, 0], rot: 0, flip: false, lut: localStorage.getItem('xrayd_lut') || 'Gray',
-            aMax: 6, r0: 0.9, r1: 1.6, shots: [] };
+const S = { shot: null, meta: null, w: 0, h: 0, A: null, B: null, C: null, D: null, zoom: 1, pan: [0, 0], rot: 0, flip: false,
+            lut: localStorage.getItem('xrayd_lut') || 'Gray', aMax: 6, r0: 0.9, r1: 1.6, shots: [], crisp: false,
+            pixmm: 0.048846, notes: [], draft: null, tool: 'pan', bga: null, split: 0.5, looks: {}, limits: null };
+const mmPerPx = () => S.pixmm / (+(S.meta && S.meta.magnification) || 1);
 function setLut(name) {
   S.lut = name; localStorage.setItem('xrayd_lut', name);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texL);
@@ -254,25 +300,40 @@ for (const name of Object.keys(LUTS)) {
   d.onclick = () => setLut(name); $('luts').append(d);
 }
 
+const SERVER = ['denoise', 'detail', 'fine', 'equalize', 'deblur'];
 const sliders = { lo: v => (v / 1000 * S.aMax).toFixed(2), hi: v => (v / 1000 * S.aMax).toFixed(2), gamma: v => (v / 100).toFixed(2),
                   bands: v => v == 0 ? 'off' : v, denoise: v => (v / 4).toFixed(2), equalize: v => (v / 4).toFixed(2), deblur: v => (v / 4).toFixed(2), detail: v => (v / 4).toFixed(2), fine: v => (v / 4).toFixed(2),
                   mat: v => (v / 100).toFixed(1) + '×' };
 for (const k of Object.keys(sliders)) {
   const el = $(k); const upd = () => { $(k + 'V').textContent = sliders[k](+el.value); };
-  el.addEventListener('input', () => { upd(); if (['denoise', 'detail', 'fine', 'equalize', 'deblur'].includes(k)) scheduleReload(); else draw(); });
+  el.addEventListener('input', () => { upd(); if (SERVER.includes(k)) scheduleReload(); else draw(); });
   const saved = localStorage.getItem('xrayd_' + k); if (saved !== null && !['lo', 'hi'].includes(k)) el.value = saved;
   el.addEventListener('change', () => localStorage.setItem('xrayd_' + k, el.value)); upd();
 }
 $('invert').checked = localStorage.getItem('xrayd_invert') === '1';
 $('invert').onchange = () => { localStorage.setItem('xrayd_invert', $('invert').checked ? '1' : '0'); draw(); };
 
-function resize() { const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); draw(); }
+function resize() { const r = canvas.getBoundingClientRect();
+  canvas.width = ov.width = Math.round(r.width * DPR()); canvas.height = ov.height = Math.round(r.height * DPR()); draw(); }
 window.addEventListener('resize', resize);
 
 function dispSize() { return S.rot % 2 ? [S.h, S.w] : [S.w, S.h]; }
 function fit() { if (!S.w) return; const [dw, dh] = dispSize(); const z = Math.min(canvas.width / dw, canvas.height / dh);
   S.zoom = z; S.pan = [(canvas.width - dw * z) / 2, (canvas.height - dh * z) / 2]; draw(); }
+
+// image pixel coordinates (continuous: pixel i spans i..i+1) <-> canvas device pixels; mirrors the shader
+function screenToImg(sx, sy) {
+  const [dw, dh] = dispSize(); let qx = (sx - S.pan[0]) / S.zoom / dw, qy = (sy - S.pan[1]) / S.zoom / dh;
+  if (S.flip) qx = 1 - qx;
+  let tx = qx, ty = qy; if (S.rot === 1) [tx, ty] = [qy, 1 - qx]; else if (S.rot === 2) [tx, ty] = [1 - qx, 1 - qy]; else if (S.rot === 3) [tx, ty] = [1 - qy, qx];
+  return [tx * S.w, ty * S.h];
+}
+function imgToScreen(ix, iy, zoom = S.zoom, pan = S.pan) {
+  const tx = ix / S.w, ty = iy / S.h; let qx = tx, qy = ty;
+  if (S.rot === 1) [qx, qy] = [1 - ty, tx]; else if (S.rot === 2) [qx, qy] = [1 - tx, 1 - ty]; else if (S.rot === 3) [qx, qy] = [ty, 1 - tx];
+  if (S.flip) qx = 1 - qx;
+  const [dw, dh] = dispSize(); return [qx * dw * zoom + pan[0], qy * dh * zoom + pan[1]];
+}
 
 function uniforms(full) {
   gl.uniform2f(U('uView'), canvas.width, canvas.height); gl.uniform2f(U('uImg'), S.w, S.h);
@@ -280,38 +341,166 @@ function uniforms(full) {
   gl.uniform1f(U('uLo'), +$('lo').value / 1000 * S.aMax); gl.uniform1f(U('uHi'), +$('hi').value / 1000 * S.aMax);
   gl.uniform1f(U('uGamma'), +$('gamma').value / 100); gl.uniform1f(U('uBands'), +$('bands').value);
   gl.uniform1i(U('uInvert'), $('invert').checked); gl.uniform1i(U('uDual'), !!S.B); gl.uniform1i(U('uFull'), !!full);
+  gl.uniform1i(U('uCmp'), !full && !!S.D); gl.uniform1f(U('uSplit'), S.split);
   gl.uniform1f(U('uMat'), +$('mat').value / 100); gl.uniform1f(U('uR0'), S.r0); gl.uniform1f(U('uR1'), S.r1);
 }
 let raf = 0;
-function draw() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (!S.A) return;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); uniforms(false); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); drawHist(); }); }
+function draw() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; ox.clearRect(0, 0, ov.width, ov.height); if (!S.A) return;
+  const crisp = S.zoom > 2;                                  // show real pixels when zoomed in
+  if (crisp !== S.crisp) { S.crisp = crisp; const f = crisp ? gl.NEAREST : gl.LINEAR; setFilter(texA, 0, f); setFilter(texD, 5, f); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); uniforms(false); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  drawOverlay(); drawHist(); }); }
 
-// pan / zoom / readout
+// ---------------------------------------------------------------- overlay: notes, BGA marks, compare divider
+const NOTE = '#ffd54a';
+function label(ctx, text, x, y, k) {
+  ctx.font = `${Math.round(12 * k)}px system-ui, sans-serif`; const w = ctx.measureText(text).width;
+  ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(x - 3 * k, y - 13 * k, w + 6 * k, 17 * k);
+  ctx.fillStyle = NOTE; ctx.fillText(text, x, y);
+}
+function fmtLen(px) { const mm = px * mmPerPx(); return mm < 1 ? `${(mm * 1000).toFixed(0)} µm` : `${mm.toFixed(mm < 10 ? 2 : 1)} mm`; }
+function drawNote(ctx, n, map, k) {
+  ctx.strokeStyle = NOTE; ctx.lineWidth = 1.5 * k;
+  if (n.type === 'ruler') {
+    const [x0, y0] = map(...n.a), [x1, y1] = map(...n.b), dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L * 6 * k, ny = dx / L * 6 * k;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.moveTo(x0 - nx, y0 - ny); ctx.lineTo(x0 + nx, y0 + ny); ctx.moveTo(x1 - nx, y1 - ny); ctx.lineTo(x1 + nx, y1 + ny); ctx.stroke();
+    const px = Math.hypot(n.b[0] - n.a[0], n.b[1] - n.a[1]);
+    label(ctx, `${fmtLen(px)}  (${px.toFixed(1)} px)`, (x0 + x1) / 2 + 8 * k, (y0 + y1) / 2 - 6 * k, k);
+  } else if (n.type === 'box') {
+    const c = [map(n.a[0], n.a[1]), map(n.b[0], n.a[1]), map(n.b[0], n.b[1]), map(n.a[0], n.b[1])];
+    const xs = c.map(p => p[0]), ys = c.map(p => p[1]), X0 = Math.min(...xs), Y0 = Math.min(...ys);
+    ctx.strokeRect(X0, Y0, Math.max(...xs) - X0, Math.max(...ys) - Y0);
+    label(ctx, `${n.text ? n.text + '  ' : ''}${fmtLen(Math.abs(n.b[0] - n.a[0]))} × ${fmtLen(Math.abs(n.b[1] - n.a[1]))}`, X0, Y0 - 5 * k, k);
+  } else if (n.type === 'text') {
+    const [x, y] = map(...n.a); ctx.fillStyle = NOTE; ctx.beginPath(); ctx.arc(x, y, 3.5 * k, 0, 7); ctx.fill();
+    label(ctx, n.text || '', x + 8 * k, y + 4 * k, k);
+  }
+}
+function ballColour(b) { const f = b.flags; return !f.length ? '#3dd68c' : (f.includes('void') || f.includes('bridge')) ? '#ff4d57' : '#ffb547'; }
+function drawBga(ctx, map, scale, k) {
+  const r = S.bga; if (!r) return;
+  const c = [map(r.roi[0], r.roi[1]), map(r.roi[2], r.roi[3])];
+  ctx.setLineDash([6 * k, 4 * k]); ctx.strokeStyle = 'rgba(159,224,255,.8)'; ctx.lineWidth = 1 * k;
+  ctx.strokeRect(Math.min(c[0][0], c[1][0]), Math.min(c[0][1], c[1][1]), Math.abs(c[1][0] - c[0][0]), Math.abs(c[1][1] - c[0][1])); ctx.setLineDash([]);
+  ctx.lineWidth = Math.max(1, 1.2 * k);
+  for (const b of r.balls) { const [x, y] = map(b.x + 0.5, b.y + 0.5); ctx.strokeStyle = ballColour(b);
+    ctx.beginPath(); ctx.arc(x, y, b.diameter_px / 2 * scale + 1.5 * k, 0, 7); ctx.stroke(); }
+  ctx.strokeStyle = '#ff4dff'; ctx.lineWidth = 2 * k; const s = Math.max(4 * k, 0.35 * r.summary.pitch_px * scale);
+  for (const m of r.missing) { const [x, y] = map(m[0] + 0.5, m[1] + 0.5);
+    ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x + s, y); ctx.moveTo(x, y - s); ctx.lineTo(x, y + s); ctx.stroke(); }
+}
+function drawOverlay() {
+  const k = DPR(), map = (x, y) => imgToScreen(x, y);
+  if ($('bgaShow').checked) drawBga(ox, map, S.zoom, k);
+  for (const n of S.notes) drawNote(ox, n, map, k);
+  if (S.draft) { if (S.draft.type === 'bga') { const c = [map(...S.draft.a), map(...S.draft.b)];
+      ox.setLineDash([6 * k, 4 * k]); ox.strokeStyle = '#9fe0ff'; ox.lineWidth = 1.5 * k;
+      ox.strokeRect(Math.min(c[0][0], c[1][0]), Math.min(c[0][1], c[1][1]), Math.abs(c[1][0] - c[0][0]), Math.abs(c[1][1] - c[0][1])); ox.setLineDash([]); }
+    else drawNote(ox, S.draft, map, k); }
+  if (S.D) { const x = S.split * ov.width; ox.fillStyle = 'rgba(255,181,71,.95)'; ox.fillRect(x - k, 0, 2 * k, ov.height);
+    ox.beginPath(); ox.arc(x, ov.height / 2, 9 * k, 0, 7); ox.fill();
+    const other = S.shots.find(s => s.id === $('cmpshot').value), mine = S.meta ? (S.meta.tag || S.meta.id) : '';
+    ox.font = `${Math.round(12 * k)}px system-ui, sans-serif`;
+    label(ox, mine, x - ox.measureText(mine).width - 14 * k, 60 * k, k); label(ox, other ? (other.tag || other.id) : '', x + 14 * k, 60 * k, k); }
+}
+
+// ---------------------------------------------------------------- tools and mouse
+function setTool(t) { S.tool = t; S.draft = null; document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  canvas.classList.toggle('draw', t !== 'pan'); draw(); }
+document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+function evPos(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * DPR(), (e.clientY - r.top) * DPR()]; }
+function nearSplit(sx) { return S.D && Math.abs(sx - S.split * canvas.width) < 10 * DPR(); }
 let drag = null;
-canvas.addEventListener('mousedown', e => { drag = [e.clientX, e.clientY, ...S.pan]; canvas.classList.add('drag'); });
-window.addEventListener('mouseup', () => { drag = null; canvas.classList.remove('drag'); });
-window.addEventListener('mousemove', e => {
-  const dpr = window.devicePixelRatio || 1;
-  if (drag) { S.pan = [drag[2] + (e.clientX - drag[0]) * dpr, drag[3] + (e.clientY - drag[1]) * dpr]; draw(); }
-  const r = canvas.getBoundingClientRect(); if (!S.A || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
-  const sx = (e.clientX - r.left) * dpr, sy = (e.clientY - r.top) * dpr;
-  const [dw, dh] = dispSize(); let qx = (sx - S.pan[0]) / S.zoom / dw, qy = (sy - S.pan[1]) / S.zoom / dh;
-  if (qx < 0 || qy < 0 || qx > 1 || qy > 1) { $('hud').textContent = ''; return; }
-  if (S.flip) qx = 1 - qx;
-  let tx = qx, ty = qy; if (S.rot === 1) [tx, ty] = [qy, 1 - qx]; else if (S.rot === 2) [tx, ty] = [1 - qx, 1 - qy]; else if (S.rot === 3) [tx, ty] = [1 - qy, qx];
-  const ix = Math.min(S.w - 1, Math.floor(tx * S.w)), iy = Math.min(S.h - 1, Math.floor(ty * S.h));
-  const a = S.A[iy * S.w + ix];
-  $('hud').textContent = `x ${ix}  y ${iy}   attenuation ${a.toFixed(3)}   transmission ${(Math.exp(-a) * 100).toFixed(1)}%   zoom ${(S.zoom / (window.devicePixelRatio || 1) * 100).toFixed(0)}%`;
+canvas.addEventListener('contextmenu', e => { e.preventDefault(); if (!S.A) return;
+  const [sx, sy] = evPos(e); let best = -1, bd = 12 * DPR();
+  S.notes.forEach((n, i) => { const pts = n.type === 'text' ? [n.a] : [n.a, n.b, [(n.a[0] + n.b[0]) / 2, (n.a[1] + n.b[1]) / 2]];
+    for (const p of pts) { const [x, y] = imgToScreen(...p); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = i; } } });
+  if (best >= 0) { S.notes.splice(best, 1); saveNotes(); draw(); } });
+canvas.addEventListener('mousedown', e => {
+  if (!S.A || e.button === 2) return; const [sx, sy] = evPos(e);
+  if (e.button === 0 && nearSplit(sx)) { drag = { kind: 'split' }; return; }
+  if (S.tool === 'pan' || e.button === 1 || e.shiftKey) { drag = { kind: 'pan', x: e.clientX, y: e.clientY, pan: [...S.pan] }; canvas.classList.add('drag'); return; }
+  const p = screenToImg(sx, sy); S.draft = { type: S.tool, a: p, b: p }; drag = { kind: 'draw' };
 });
-canvas.addEventListener('wheel', e => { e.preventDefault(); const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
-  const mx = (e.clientX - r.left) * dpr, my = (e.clientY - r.top) * dpr, f = Math.exp(-e.deltaY * 0.0015);
-  const z = Math.min(40, Math.max(0.05, S.zoom * f)), k = z / S.zoom; S.pan = [mx - (mx - S.pan[0]) * k, my - (my - S.pan[1]) * k]; S.zoom = z; draw(); }, { passive: false });
-canvas.addEventListener('dblclick', fit);
+window.addEventListener('mouseup', () => {
+  const d = drag; drag = null; canvas.classList.remove('drag'); if (!d || d.kind !== 'draw' || !S.draft) return;
+  const n = S.draft; S.draft = null;
+  const [ax, ay] = imgToScreen(...n.a), [bx, by] = imgToScreen(...n.b), moved = Math.hypot(bx - ax, by - ay) > 4 * DPR();
+  if (n.type === 'text') { const t = prompt('Note text'); if (t) { n.text = t.slice(0, 200); delete n.b; S.notes.push(n); saveNotes(); } }
+  else if (n.type === 'box' && moved) { const t = prompt('Label (optional)', ''); if (t !== null) { if (t) n.text = t.slice(0, 200); S.notes.push(n); saveNotes(); } }
+  else if (n.type === 'ruler' && moved) { S.notes.push(n); saveNotes(); }
+  else if (n.type === 'bga' && moved) { runBga([Math.min(n.a[0], n.b[0]), Math.min(n.a[1], n.b[1]), Math.max(n.a[0], n.b[0]), Math.max(n.a[1], n.b[1])]); }
+  draw();
+});
+window.addEventListener('mousemove', e => {
+  if (!S.A) return; const [sx, sy] = evPos(e);
+  if (drag && drag.kind === 'pan') { S.pan = [drag.pan[0] + (e.clientX - drag.x) * DPR(), drag.pan[1] + (e.clientY - drag.y) * DPR()]; draw(); }
+  else if (drag && drag.kind === 'split') { S.split = Math.min(1, Math.max(0, sx / canvas.width)); draw(); }
+  else if (drag && drag.kind === 'draw' && S.draft) { S.draft.b = screenToImg(sx, sy); draw(); }
+  canvas.classList.toggle('split', !drag && !!nearSplit(sx));
+  const r = canvas.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+  const [tx, ty] = screenToImg(sx, sy);
+  if (tx < 0 || ty < 0 || tx >= S.w || ty >= S.h) { $('hud').textContent = ''; return; }
+  const ix = Math.floor(tx), iy = Math.floor(ty), useD = S.D && sx > S.split * canvas.width, a = (useD ? S.D : S.A)[iy * S.w + ix];
+  let t = `x ${ix}  y ${iy}  (${(tx * mmPerPx()).toFixed(2)}, ${(ty * mmPerPx()).toFixed(2)} mm)   attenuation ${a.toFixed(3)}   transmission ${(Math.exp(-a) * 100).toFixed(1)}%   zoom ${(S.zoom / DPR() * 100).toFixed(0)}%`;
+  if (S.bga && $('bgaShow').checked) { let best = null, bd = 1e9;
+    for (const b of S.bga.balls) { const d = Math.hypot(b.x + 0.5 - tx, b.y + 0.5 - ty); if (d < bd) { bd = d; best = b; } }
+    if (best && bd < best.diameter_px * 0.6) t += `\nball Ø ${fmtLen(best.diameter_px)}  roundness ${best.roundness}  void ${best.void_pct}%  density ${best.density}${best.flags.length ? '  ⚑ ' + best.flags.join(', ') : '  ok'}`; }
+  $('hud').textContent = t;
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); const [mx, my] = evPos(e), f = Math.exp(-e.deltaY * 0.0015);
+  const z = Math.min(60, Math.max(0.05, S.zoom * f)), k = z / S.zoom; S.pan = [mx - (mx - S.pan[0]) * k, my - (my - S.pan[1]) * k]; S.zoom = z; draw(); }, { passive: false });
+canvas.addEventListener('dblclick', () => S.tool === 'pan' && fit());
+window.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { if (S.notes.length) { S.notes.pop(); saveNotes(); draw(); } e.preventDefault(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = { p: 'pan', m: 'ruler', b: 'box', t: 'text', g: 'bga', Escape: 'pan' }[e.key]; if (t) setTool(t);
+});
 $('fit').onclick = fit;
 $('rot').onclick = () => { S.rot = (S.rot + 1) % 4; fit(); };
 $('flip').onclick = () => { S.flip = !S.flip; draw(); };
 
-// histogram + auto window
+// ---------------------------------------------------------------- notes, magnification
+let noteTimer = 0;
+function saveNotes() { const id = S.shot, notes = S.notes.slice(); clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => api('PUT', `/shots/${id}/annotations`, notes).catch(e => msg('saving notes failed: ' + e.message, true)), 400); }
+$('notesClear').onclick = () => { if (!S.notes.length || !confirm(`Delete all ${S.notes.length} notes on this shot?`)) return; S.notes = []; saveNotes(); draw(); };
+function showScale() { $('scaleNote').textContent = `1 pixel = ${(mmPerPx() * 1000).toFixed(1)} µm at the object (detector pitch ${(S.pixmm * 1000).toFixed(1)} µm ÷ magnification)`; }
+$('mag').onchange = async () => {
+  if (!S.shot) return; const v = Math.min(100, Math.max(1, +$('mag').value || 1));
+  try { const m = await api('PATCH', `/shots/${S.shot}`, { magnification: v }); S.meta = m; const i = S.shots.findIndex(s => s.id === m.id); if (i >= 0) S.shots[i] = m;
+        $('mag').value = m.magnification; showScale(); bgaSummary(); draw(); } catch (e) { msg('magnification: ' + e.message, true); }
+};
+
+// ---------------------------------------------------------------- BGA
+function bgaSummary() {
+  const r = S.bga; $('bgaCsv').disabled = $('bgaRerun').disabled = !r;
+  if (!r) { $('bgaSum').textContent = 'Pick the BGA tool and drag a box around one package.'; return; }
+  const s = r.summary, c = s.counts, f = mmPerPx(), mm = px => (px * f).toFixed(3) + ' mm';
+  $('bgaSum').innerHTML = `<div class="kv">
+    <span>Balls found</span><b>${s.balls}</b>
+    <span><i class="dot" style="background:#ffb547"></i>Size / shape</span><b>${c.size} / ${c.shape}</b>
+    <span><i class="dot" style="background:#ff4d57"></i>Voids over ${s.options.void_limit_pct}% / bridges</span><b>${c.void} / ${c.bridge}</b>
+    <span><i class="dot" style="background:#ff4dff"></i>Possible missing</span><b>${s.possible_missing}</b>
+    <span>Pitch</span><b>${mm(s.pitch_px)}</b>
+    <span>Ball Ø median (spread)</span><b>${mm(s.diameter_median_px)} (${s.diameter_cv_pct}%)</b>
+    <span>Void mean / max</span><b>${s.void_mean_pct}% / ${s.void_max_pct}%</b>
+    <span>Other features ignored</span><b>${s.ignored_features}</b></div>
+    <div>Flags mark balls to look at, not a pass/fail verdict. At ${(f * 1000).toFixed(0)} µm per pixel, voids under ~${(3 * f).toFixed(2)} mm are not resolved.</div>`;
+}
+async function runBga(roi) {
+  if (!S.shot) return; $('busy').textContent = 'inspecting BGA…'; $('busy').style.display = 'block';
+  try { S.bga = await api('POST', `/shots/${S.shot}/bga`, { roi, opts: { void_limit_pct: +$('bgaVoid').value, size_tol_pct: +$('bgaSize').value, min_roundness: +$('bgaRound').value } });
+        msg(`BGA: ${S.bga.summary.balls} balls, ${S.bga.summary.flagged} flagged, ${S.bga.summary.possible_missing} possible missing (${S.bga.seconds} s)`); }
+  catch (e) { msg('BGA: ' + e.message, true); }
+  finally { $('busy').style.display = 'none'; $('busy').textContent = 'processing…'; bgaSummary(); draw(); }
+}
+$('bgaRerun').onclick = () => S.bga && runBga(S.bga.roi);
+$('bgaCsv').onclick = () => S.shot && download(`/shots/${S.shot}/bga.csv`, `${S.shot}-bga.csv`);
+$('bgaShow').onchange = draw;
+
+// ---------------------------------------------------------------- histogram + auto window
 function sample(arr, step = 37) { const out = []; for (let i = 0; i < arr.length; i += step) out.push(arr[i]); return out.sort((a, b) => a - b); }
 function pct(sorted, p) { return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(p / 100 * sorted.length)))]; }
 let histCache = null;
@@ -321,24 +510,57 @@ function drawHist() {
   histCache.forEach((v, i) => { const hgt = Math.min(1, v / m) * (c.height - 4); x.fillRect(i * c.width / histCache.length, c.height - hgt, c.width / histCache.length + 0.5, hgt); });
   x.fillStyle = 'rgba(255,181,71,.9)'; for (const id of ['lo', 'hi']) x.fillRect(+$(id).value / 1000 * c.width - 1, 0, 2, c.height);
 }
+function setRange(s) { S.aMax = Math.max(1, Math.ceil(pct(s, 99.99) * 1.1 * 2) / 2);
+  const bins = 128; histCache = new Array(bins).fill(0); for (const a of s) histCache[Math.min(bins - 1, Math.floor(a / S.aMax * bins))]++; }
+function setWindow(lo, hi) { $('lo').value = Math.round(lo / S.aMax * 1000); $('hi').value = Math.round(hi / S.aMax * 1000);
+  for (const k of ['lo', 'hi']) $(k).dispatchEvent(new Event('input')); }
 function autoWindow() {
-  if (!S.A) return; const s = sample(S.A);
-  S.aMax = Math.max(1, Math.ceil(pct(s, 99.99) * 1.1 * 2) / 2);
+  if (!S.A) return; const s = sample(S.A); setRange(s);
   const obj = s.filter(a => a > 0.06 && a < 7.8); const src = obj.length > 1000 ? obj : s;     // ignore open beam and clipped pixels
-  $('lo').value = Math.round(pct(src, 0.5) / S.aMax * 1000); $('hi').value = Math.round(pct(src, 99.5) / S.aMax * 1000);
-  const bins = 128; histCache = new Array(bins).fill(0); for (const a of s) histCache[Math.min(bins - 1, Math.floor(a / S.aMax * bins))]++;
-  for (const k of ['lo', 'hi']) $(k).dispatchEvent(new Event('input'));
+  setWindow(pct(src, 0.5), pct(src, 99.5));
   if (S.B) { const rs = []; for (let i = 0; i < S.C.length; i += 53) if (S.C[i] > 0.15) rs.push(S.B[i] / S.C[i]); rs.sort((a, b) => a - b);
              if (rs.length > 100) { S.r0 = pct(rs, 2); S.r1 = pct(rs, 98); } }
   draw();
 }
 $('auto').onclick = autoWindow;
 
+// ---------------------------------------------------------------- looks (saved grading)
+const curLo = () => +$('lo').value / 1000 * S.aMax, curHi = () => +$('hi').value / 1000 * S.aMax;
+async function loadLooks(sel) {
+  S.looks = await api('GET', '/grades').catch(() => ({})); const box = $('look'); box.innerHTML = '<option value="">saved looks…</option>';
+  for (const n of Object.keys(S.looks).sort()) { const o = document.createElement('option'); o.value = o.textContent = n; box.append(o); }
+  box.value = sel || '';
+}
+$('lookSave').onclick = async () => {
+  const name = prompt('Name for this look', $('look').value || ''); if (!name) return;
+  const g = { lut: S.lut, lo: curLo(), hi: curHi(), gamma: +$('gamma').value / 100, bands: +$('bands').value, invert: $('invert').checked, auto: $('lookAuto').checked };
+  for (const k of SERVER) g[k] = +$(k).value / 4;
+  try { await api('PUT', `/grades/${encodeURIComponent(name)}`, g); await loadLooks(name); msg(`saved look "${name}"`); } catch (e) { msg('save look: ' + e.message, true); }
+};
+$('lookDel').onclick = async () => { const n = $('look').value; if (!n || !confirm(`Delete the look "${n}"?`)) return;
+  await api('DELETE', `/grades/${encodeURIComponent(n)}`).catch(() => {}); loadLooks(); };
+$('look').onchange = async () => {
+  const g = S.looks[$('look').value]; if (!g) return;
+  if (g.lut && LUTS[g.lut]) setLut(g.lut);
+  if (g.gamma != null) $('gamma').value = Math.round(g.gamma * 100);
+  if (g.bands != null) $('bands').value = g.bands;
+  if (g.invert != null) { $('invert').checked = g.invert; localStorage.setItem('xrayd_invert', g.invert ? '1' : '0'); }
+  let changed = false;
+  for (const k of SERVER) if (g[k] != null && +$(k).value !== Math.round(g[k] * 4)) { $(k).value = Math.round(g[k] * 4); changed = true; }
+  for (const k of ['gamma', 'bands', ...SERVER]) { $(k + 'V').textContent = sliders[k](+$(k).value); localStorage.setItem('xrayd_' + k, $(k).value); }
+  $('lookAuto').checked = !!g.auto;
+  if (changed && S.shot) await load(S.shot, true);
+  if (g.auto || g.lo == null) autoWindow(); else { if (g.hi > S.aMax) S.aMax = Math.ceil(g.hi * 1.1 * 2) / 2; setWindow(g.lo, g.hi); }
+  draw();
+};
+
 // ---------------------------------------------------------------- data loading
+function gradeQuery(physical) {
+  return physical ? `denoise=${$('denoise').value / 4}&detail=0&fine=0&equalize=0&deblur=0`        // true attenuation, for material ratios
+                  : SERVER.map(k => `${k}=${$(k).value / 4}`).join('&');
+}
 async function fetchData(id, physical) {
-  const q = physical ? `denoise=${$('denoise').value / 4}&detail=0&fine=0&equalize=0&deblur=0`        // true attenuation, for material ratios
-                     : `denoise=${$('denoise').value / 4}&detail=${$('detail').value / 4}&fine=${$('fine').value / 4}&equalize=${$('equalize').value / 4}&deblur=${$('deblur').value / 4}`;
-  const r = await fetch(`${API}/shots/${id}/data.bin?${q}`, { headers: { 'Authorization': 'Bearer ' + TOKEN } });
+  const r = await fetch(`${API}/shots/${id}/data.bin?${gradeQuery(physical)}`, { headers: { 'Authorization': 'Bearer ' + TOKEN } });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   const w = +r.headers.get('X-Width'), h = +r.headers.get('X-Height'), scale = +r.headers.get('X-Scale');
   const u = new Uint16Array(await r.arrayBuffer()); const f = new Float32Array(u.length);
@@ -351,20 +573,29 @@ let loadSeq = 0;
 async function load(id, keepWindow) {
   const seq = ++loadSeq; $('busy').style.display = 'block'; $('empty').style.display = 'none';
   try {
-    const d = await fetchData(id); if (seq !== loadSeq) return;
-    const first = S.shot !== id || !S.A; S.shot = id; S.w = d.w; S.h = d.h; S.A = d.f; upload(texA, 0, d);
-    S.B = null; S.C = null; const low = $('lowshot').value;
-    if (low && low !== id) { const [b, c] = await Promise.all([fetchData(low, true), fetchData(id, true)]); if (seq !== loadSeq) return;
-      if (b.w === d.w && b.h === d.h) { S.B = b.f; S.C = c.f; upload(texB, 1, b); upload(texC, 4, c); } else msg('dual energy: shots differ in size', true); }
+    const first = S.shot !== id || !S.A;
+    const low = $('lowshot').value, cmp = $('cmpshot').value, dual = low && low !== id;
+    const [d, b, c, o, meta, notes, bga] = await Promise.all([
+      fetchData(id), dual ? fetchData(low, true) : null, dual ? fetchData(id, true) : null, cmp && cmp !== id ? fetchData(cmp) : null,
+      first ? api('GET', `/shots/${id}`) : null, first ? api('GET', `/shots/${id}/annotations`).catch(() => []) : null,
+      first ? api('GET', `/shots/${id}/bga`).catch(() => null) : null]);
+    if (seq !== loadSeq) return;
+    S.shot = id; S.w = d.w; S.h = d.h; S.A = d.f; upload(texA, 0, d);
+    if (first) { S.meta = meta; S.notes = Array.isArray(notes) ? notes : []; S.bga = bga; S.draft = null; $('mag').value = meta.magnification || 1; showScale(); bgaSummary(); }
+    S.B = S.C = null;
+    if (b) { if (b.w === d.w && b.h === d.h) { S.B = b.f; S.C = c.f; upload(texB, 1, b); upload(texC, 4, c); } else msg('dual energy: shots differ in size', true); }
+    S.D = null;
+    if (o) { if (o.w === d.w && o.h === d.h) { S.D = o.f; upload(texD, 5, o); } else msg('compare: shots differ in size', true); }
     if (first) { fit(); autoWindow(); } else if (!keepWindow) autoWindow(); else draw();
     document.querySelectorAll('.shot').forEach(e => e.classList.toggle('sel', e.dataset.id === id));
-    const m = S.shots.find(s => s.id === id); if (m) msg(`${m.id} · ${m.kv} kV ${m.ma} mA ${m.ms} ms × ${m.frames || 1}`);
+    const m = S.meta; if (m && first) msg(`${m.id} · ${m.kv} kV ${m.ma} mA ${m.ms} ms × ${m.frames || 1}${m.hdr ? ` · HDR ${m.hdr.factor}× (${m.hdr.ms_long} ms × ${m.hdr.frames_long})` : ''}`);
   } catch (e) { msg('load failed: ' + e.message, true); }
   finally { if (seq === loadSeq) $('busy').style.display = 'none'; }
 }
 let reloadTimer = 0;
 function scheduleReload() { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => S.shot && load(S.shot, true), 350); }
 $('lowshot').onchange = () => S.shot && load(S.shot, false);
+$('cmpshot').onchange = () => { S.split = 0.5; S.shot && load(S.shot, true); };
 
 // ---------------------------------------------------------------- export
 $('save').onclick = () => {
@@ -380,6 +611,8 @@ $('save').onclick = () => {
   const c = document.createElement('canvas'); c.width = dw; c.height = dh; const x = c.getContext('2d'), img = x.createImageData(dw, dh);
   for (let y = 0; y < dh; y++) img.data.set(px.subarray((dh - 1 - y) * dw * 4, (dh - y) * dw * 4), y * dw * 4);
   x.putImageData(img, 0, 0);
+  if ($('expNotes').checked) { const map = (ix, iy) => imgToScreen(ix, iy, 1, [0, 0]), k = Math.max(1, dw / 1600);
+    if ($('bgaShow').checked) drawBga(x, map, 1, k); for (const n of S.notes) drawNote(x, n, map, k); }
   c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${S.shot}_${S.lut.replace(/\W/g, '')}.png`; a.click(); }, 'image/png');
   draw();
 };
@@ -392,19 +625,21 @@ async function thumb(img, id) {
 async function refreshShots(open) {
   const list = (await api('GET', '/shots?limit=100')).filter(s => s.purpose !== 'flat'); S.shots = list;
   const box = $('shots'); box.innerHTML = '';
-  const low = $('lowshot').value; $('lowshot').innerHTML = '<option value="">off</option>';
+  const low = $('lowshot').value, cmp = $('cmpshot').value;
+  $('lowshot').innerHTML = '<option value="">off</option>'; $('cmpshot').innerHTML = '<option value="">off</option>';
   for (const s of list) {
     const d = document.createElement('div'); d.className = 'shot' + (s.id === S.shot ? ' sel' : ''); d.dataset.id = s.id;
     const img = document.createElement('img'); d.append(img); if (s.processed) thumb(img, s.id);
-    const t = document.createElement('div'); t.innerHTML = `<div class="t">${(s.tag || 'shot').replace(/</g, '')}</div><div class="s">${s.kv} kV · ${s.ma} mA · ${s.ms} ms${(s.frames || 1) > 1 ? ' × ' + s.frames : ''}<br>${s.id.slice(9, 15).replace(/(..)(..)(..)/, '$1:$2:$3')} ${s.id.slice(4, 8).replace(/(..)(..)/, '$1/$2')}</div>`;
-    d.append(t);
+    const t = document.createElement('div');
+    t.innerHTML = `<div class="t"></div><div class="s">${s.kv} kV · ${s.ma} mA · ${s.ms} ms${(s.frames || 1) > 1 ? ' × ' + s.frames : ''}${s.hdr ? ' · HDR ' + s.hdr.factor + '×' : ''}<br>${s.id.slice(9, 15).replace(/(..)(..)(..)/, '$1:$2:$3')} ${s.id.slice(4, 8).replace(/(..)(..)/, '$1/$2')}</div>`;
+    t.firstChild.textContent = s.tag || 'shot'; d.append(t);
     const del = document.createElement('button'); del.className = 'del'; del.textContent = '✕'; del.title = 'Delete shot';
     del.onclick = async ev => { ev.stopPropagation(); if (!confirm(`Delete ${s.id}? This cannot be undone.`)) return;
-      await api('DELETE', `/shots/${s.id}`); if (S.shot === s.id) { S.shot = null; S.A = null; $('empty').style.display = 'flex'; } refreshShots(); };
+      await api('DELETE', `/shots/${s.id}`); if (S.shot === s.id) { S.shot = null; S.A = null; $('empty').style.display = 'flex'; draw(); } refreshShots(); };
     d.append(del); d.onclick = () => s.processed && load(s.id, false); box.append(d);
-    const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.tag || s.id.slice(9)} · ${s.kv} kV`; $('lowshot').append(o);
+    for (const sel of ['lowshot', 'cmpshot']) { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.tag || s.id.slice(9)} · ${s.kv} kV`; $(sel).append(o); }
   }
-  $('lowshot').value = low;
+  $('lowshot').value = low; $('cmpshot').value = cmp;
   if (open) load(open, false);
 }
 
@@ -412,24 +647,32 @@ async function refreshShots(open) {
 async function loadPresets() {
   const p = await api('GET', '/presets'); const sel = $('preset'); sel.innerHTML = '<option value="">custom</option>';
   for (const [k, v] of Object.entries(p)) { const o = document.createElement('option'); o.value = k; o.textContent = `${k} (${v.kv} kV)`; o.dataset.v = JSON.stringify(v); sel.append(o); }
-  sel.onchange = () => { const o = sel.selectedOptions[0]; if (!o.dataset.v) return; const v = JSON.parse(o.dataset.v); $('kv').value = v.kv; $('ma').value = v.ma; $('ms').value = v.ms; };
+  sel.onchange = () => { const o = sel.selectedOptions[0]; if (!o.dataset.v) return; const v = JSON.parse(o.dataset.v); $('kv').value = v.kv; $('ma').value = v.ma; $('ms').value = v.ms; hdrNote(); };
 }
+const MS_MAX = () => (S.limits && S.limits.ms_max) || 15000;
+function hdrPlan() { const f = +$('hdr').value, ms = +$('ms').value, n = +$('frames').value; if (!f) return null;
+  const long = Math.min(ms * f, MS_MAX()); return { long, n: Math.max(1, Math.floor(n / 2)), ok: long >= 1.5 * ms }; }
+function hdrNote() { const p = hdrPlan();
+  $('hdrNote').textContent = !p ? '' : p.ok ? `HDR adds ${p.n} × ${p.long} ms long exposures (about ${Math.round(p.n * (2 * p.long / 1000 + 4.7))} s more)`
+                                            : `HDR needs a shorter time: the long exposure is capped at ${MS_MAX()} ms`; }
+for (const id of ['hdr', 'ms', 'frames']) $(id).addEventListener('input', hdrNote);
 let armed = null, armTimer = 0;
 function showArm(a) {
   armed = a; $('armbox').style.display = a ? 'block' : 'none'; $('arm').disabled = !!a; clearInterval(armTimer);
-  if (!a) return; $('armtxt').textContent = `${a.kv} kV · ${a.ma} mA · ${a.ms} ms × ${$('frames').value}`;
+  if (!a) return; const p = hdrPlan(); $('armtxt').textContent = `${a.kv} kV · ${a.ma} mA · ${a.ms} ms × ${$('frames').value}${p ? ` + HDR ${p.long} ms × ${p.n}` : ''}`;
   const end = Date.now() + a.expires_in * 1000;
   const tick = () => { const s = Math.max(0, (end - Date.now()) / 1000); $('armleft').textContent = s.toFixed(0); if (s <= 0) showArm(null); };
   tick(); armTimer = setInterval(tick, 250);
 }
 $('arm').onclick = async () => {
+  const p = hdrPlan(); if (p && !p.ok) return msg(`HDR: the long exposure is capped at ${MS_MAX()} ms, so arm ${Math.floor(MS_MAX() / 1.5)} ms or less`, true);
   try { const kv = +$('kv').value, ma = +$('ma').value, ms = +$('ms').value;
         const r = await api('POST', '/arm', { kv, ma, ms }); showArm({ ...r, kv, ma, ms }); msg('armed: generator set to ' + r.readback); }
   catch (e) { msg('arm failed: ' + e.message, true); }
 };
 $('fire').onclick = async () => {
   if (!armed) return; const id = armed.arm_id; showArm(null);
-  try { const r = await api('POST', '/shots', { arm_id: id, tag: $('tag').value, frames: +$('frames').value }); msg('exposing ' + r.shot_id); }
+  try { const r = await api('POST', '/shots', { arm_id: id, tag: $('tag').value, frames: +$('frames').value, hdr: +$('hdr').value }); msg('exposing ' + r.shot_id); }
   catch (e) { msg('fire failed: ' + e.message, true); }
 };
 $('disarm').onclick = async () => { showArm(null); await api('POST', '/disarm').catch(() => {}); };
@@ -441,10 +684,11 @@ function connectEvents() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/events?token=${encodeURIComponent(TOKEN)}`);
   ws.onmessage = ev => { const m = JSON.parse(ev.data);
     if (m.type === 'hello') setState(m.status.state);
-    if (m.type === 'state') { setState(m.state); if (m.frame) msg(`exposing frame ${m.frame} of ${m.frames}`); }
+    if (m.type === 'state') { setState(m.state); if (m.frame) msg(`exposing ${m.part === 'long' ? 'long ' : ''}frame ${m.frame} of ${m.frames}`);
+                              else if (m.part === 'darks') msg('reading dark frames'); else if (m.part === 'merge') msg('merging HDR exposures'); }
     if (m.type === 'beam_on') msg('beam on');
     if (m.type === 'beam_off') msg(`beam off (${m.beam_s} s), reading out`);
-    if (m.type === 'frame_done') msg(`frame ${m.frame}/${m.frames} read`);
+    if (m.type === 'frame_done') msg(`${m.part === 'long' ? 'long ' : ''}frame ${m.frame}/${m.frames} read`);
     if (m.type === 'shot_done') { msg('done: ' + m.shot_id); refreshShots(m.shot_id); }
     if (m.type === 'calibration_done') msg('calibration done');
     if (m.type === 'error') msg('error: ' + m.error, true);
@@ -455,8 +699,9 @@ function connectEvents() {
 
 async function boot() {
   if (!TOKEN) return showLogin();
-  try { await api('GET', '/status'); } catch (e) { return; }
-  setLut(LUTS[S.lut] ? S.lut : 'Gray'); resize(); connectEvents(); loadPresets(); await refreshShots();
+  let st; try { st = await api('GET', '/status'); } catch (e) { return; }
+  if (st.detector_geometry) S.pixmm = st.detector_geometry.pixel_mm; S.limits = st.limits;
+  setLut(LUTS[S.lut] ? S.lut : 'Gray'); resize(); connectEvents(); loadPresets(); loadLooks(); hdrNote(); await refreshShots();
   if (S.shots[0] && S.shots[0].processed) load(S.shots[0].id, false);
 }
 boot();

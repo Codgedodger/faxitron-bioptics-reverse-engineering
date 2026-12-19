@@ -15,13 +15,13 @@ A request without a fresh `arm_id` cannot fire the tube. Limits come from the co
 
 | Method | Path | Body / query | Returns |
 | --- | --- | --- | --- |
-| GET | `/status` | | state (`idle`, `armed`, `exposing`, `reading`, `processing`, `error`), the current arm, last shot, last error, generator version, detector health, calibration, limits |
+| GET | `/status` | | state (`idle`, `armed`, `exposing`, `reading`, `processing`, `error`), the current arm, last shot, last error, generator version, detector health, calibration, limits, `detector_geometry` (`pixel_mm`, `sdd_mm`) |
 | GET | `/presets` | | `{name: {kv, ma, ms, note}}` |
 | PUT | `/presets/{name}` | `{kv, ma, ms, note}` | the preset (checked against limits) |
 | DELETE | `/presets/{name}` | | |
 | POST | `/arm` | `{kv, ma, ms}` or `{preset}` | `{arm_id, expires_in, readback}` |
 | POST | `/disarm` | | status |
-| POST | `/shots` | `{arm_id, tag, frames, keep_frames}` | `202 {shot_id}`. `frames` 1–16 exposures are averaged (noise falls as √frames), followed by up to 4 matched darks |
+| POST | `/shots` | `{arm_id, tag, frames, keep_frames, hdr}` | `202 {shot_id}`. `frames` 1–16 exposures are averaged (noise falls as √frames), followed by up to 4 matched darks. `hdr` 2–8 adds exposure fusion (below); 0 is off |
 | POST | `/abort` | | status |
 | GET | `/shots` | `?limit=50&before=<id>` | shot metadata list, newest first |
 | GET | `/shots/{id}` | | metadata: kV, mA, ms, beam time, integration time, raw mean, saturation, calibration used, processed flag |
@@ -31,6 +31,12 @@ A request without a fresh `arm_id` cannot fire the tube. Limits come from the co
 | GET | `/shots/{id}/view.png` | `?mode=log\|linear&clahe=true&invert=false&lut=inferno\|jet\|turbo\|viridis\|hot\|bone&width=1536` | 8-bit display image, cached per setting |
 | GET | `/shots/{id}/data.bin` | `?denoise=1&deblur=1.5&equalize=2&detail=1&fine=0.5` (each 0–3) | gzip little-endian uint16 log attenuation for the viewer; attenuation = code × `X-Scale`, size in `X-Width`/`X-Height`. Cached per setting |
 | GET | `/shots/{id}/thumb.png` | | 360 px thumbnail |
+| PATCH | `/shots/{id}` | `{magnification, note}` | metadata. Geometric magnification (1–100) scales every mm measurement of the shot |
+| GET / PUT | `/shots/{id}/annotations` | list of `{type: ruler\|box\|text, a: [x, y], b: [x, y], text}` in image pixels | viewer notes, saved with the shot |
+| POST | `/shots/{id}/bga` | `{roi: [x0, y0, x1, y1], opts: {void_limit_pct, size_tol_pct, min_roundness, void_depth}}` | BGA inspection of one package (below), also saved as `bga.json` |
+| GET | `/shots/{id}/bga`, `/shots/{id}/bga.csv` | | the last BGA result, as JSON or one row per ball |
+| GET | `/grades` | | saved viewer looks `{name: {lut, lo, hi, gamma, bands, denoise, deblur, equalize, detail, fine, invert, auto}}` |
+| PUT / DELETE | `/grades/{name}` | the look | |
 | DELETE | `/shots/{id}` | | deletes the shot and its files |
 | GET | `/calibration` | | current calibration source and stats |
 | POST | `/calibration/flat` | `{arm_id, n}` | `202`. Takes *n* (2–16) open-field exposures with matched darks and makes a new gain and defect map. **Empty the chamber first** |
@@ -45,7 +51,7 @@ Every event has `type` and `time`. The first message is `hello`, carrying the fu
 
 | type | fields |
 | --- | --- |
-| `state` | `state`, plus context (`shot_id`, `kv`/`ma`/`ms`, `calibration`, `frame`/`frames`) |
+| `state` | `state`, plus context (`shot_id`, `kv`/`ma`/`ms`, `calibration`, `frame`/`frames`, `part`: `short`/`long`/`darks`/`merge` for HDR) |
 | `beam_on` | |
 | `beam_off` | `beam_s` |
 | `readout` | `readout_s` |
@@ -54,6 +60,23 @@ Every event has `type` and `time`. The first message is `hello`, carrying the fu
 | `calibration_done` | flat: `version`, `median_net`, `defects`, `relative_noise_per_frame`; dark: `ms`, `mean`, `temporal_noise` |
 | `abort` | |
 | `error` | `error`, optional `shot_id` |
+
+## HDR exposure fusion
+
+With `hdr` = *k*, a shot takes `frames` exposures at the armed time *t*, then `frames/2` (at least 1) at *k*·*t* (capped at the time limit), each set with its own matched darks. The long frames are merged into the short ones in short-exposure units, by inverse variance: S = (F_s·S_s + w·F_l·S_l) / (F_s + w·F_l·r), where *r* is the measured long/short signal ratio and *w* falls from 1 to 0 as the long frame approaches saturation (raw 13000–14500, saturated pixels dilated by 2). Pixels the long exposure saturates (open beam, thin board) keep the short frames alone; dense parts get the long ones and roughly *r*·F_l/F_s times the effective frames. The per-pixel effective frame count is saved as `weights.tif` and the denoiser uses it, so the noise reduction stays matched to the real noise everywhere. Metadata `hdr` records the factor, long time, ratio and how much of the image used the long frames.
+
+On the test board (40 kV, 1 mA, 2 s × 8 plus 8 s × 4), the long frames were used for 49% of the image, and noise in the CPU package area fell by 1.7×.
+
+## BGA inspection
+
+`POST /shots/{id}/bga` runs on the denoised, deblurred attenuation (no tone mapping):
+
+1. Candidate blobs from a white top-hat sized from the balls themselves.
+2. Only blobs with at least two neighbours at the array pitch count as balls, so vias, passives and die features inside the box are ignored (`ignored_features`).
+3. The median ball, aligned to sub-pixel accuracy, is the template. Each ball's diameter comes from its half-height outline, voids are dips below the fitted template (edge blur is not counted).
+4. Flags: `size` (diameter off the median by more than `size_tol_pct`), `shape` (roundness below `min_roundness`), `void` (void area over `void_limit_pct`), `bridge` (merged, elongated blob). `missing` lists lattice spots with balls on all four sides and on the same line, but no ball.
+
+Flags mark balls to look at, not a pass/fail verdict. At 1× magnification a 0.45 mm ball is only about 9 pixels across, so small voids are not resolved; geometric magnification (set it per shot) makes everything more reliable.
 
 ## Image processing behind `data.bin`
 
@@ -66,7 +89,15 @@ Window, gamma, density bands, colour maps, inversion, rotation and dual-energy m
 
 ## Web viewer
 
-Open `http://<host>:8740/` and paste the token. It offers capture (presets, frames, arm, fire, abort), a gallery, zoom and pan with a live attenuation/transmission readout, 16 colour maps, tone controls, server processing sliders, dual-energy material colour, and full-resolution PNG export.
+Open `http://<host>:8740/` and paste the token. It offers:
+
+- capture (presets, frames, HDR, arm, fire, abort) and a gallery
+- zoom and pan with a live readout of position (px and mm), attenuation and transmission; real pixels (no interpolation) above 200% zoom
+- tools: ruler (mm, using pixel pitch ÷ magnification), box, note, and BGA (drag a box around a package). Notes are saved with the shot; right-click deletes one, Ctrl+Z undoes
+- swipe compare against another shot with the same look
+- 16 colour maps, tone controls, server processing sliders, saved looks
+- dual-energy material colour
+- full-resolution PNG export, optionally with notes and BGA marks
 
 ## Example
 

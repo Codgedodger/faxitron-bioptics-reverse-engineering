@@ -10,7 +10,8 @@ Rules enforced here:
 """
 import threading, time, uuid, logging, traceback
 from concurrent.futures import ThreadPoolExecutor
-import numpy as np
+import numpy as np, cv2
+from . import pipeline as xp
 from .hw.generator import Generator
 from .hw.camera import Detector, DetectorError
 
@@ -20,6 +21,7 @@ READOUT_DELAY_S = 0.19            # beam-off to readout, as measured from the ve
 FLAT_COOLDOWN_S = 5.0
 BETWEEN_FRAMES_S = 2.0
 DETECTOR_MAX = 16319
+HDR_KNEE, HDR_RAMP = 14500.0, 1500.0   # long-exposure raw: full weight below 13000, none above 14500
 
 class Busy(RuntimeError): pass
 class Aborted(RuntimeError): pass
@@ -129,18 +131,28 @@ class Controller:
         self.armed = None
         return a
 
-    def fire(self, arm_id, tag='', frames=1, keep_frames=False):
+    def fire(self, arm_id, tag='', frames=1, keep_frames=False, hdr=0):
+        """hdr: 0 = off, 2-8 = also take long exposures of hdr x the armed time and merge them in."""
         if not 1 <= frames <= 16:
             raise ValueError('frames must be 1-16')
+        if hdr and not 2 <= hdr <= 8:
+            raise ValueError('hdr must be 0 (off) or 2-8')
         if not self.hw.acquire(blocking=False):
             raise Busy(f'busy ({self.state})')
         try:
+            a0, ms_long = self.armed, 0
+            if hdr and a0 and a0['arm_id'] == arm_id:       # check before using up the arm
+                ms_long = min(int(a0['ms'] * hdr), int(self.cfg.limits.ms_max))
+                if ms_long < 1.5 * a0['ms']:
+                    raise ValueError(f'HDR long exposure would be only {ms_long} ms: arm a shorter time')
+                self.cfg.limits.check(a0['kv'], a0['ma'], ms_long)
             a = self._take_arm(arm_id)
         except Exception:
             self.hw.release(); raise
         sid = self.store.new_shot_id(tag)
         self._set('exposing', shot_id=sid)
-        threading.Thread(target=self._run, args=(self._shot_job, a, sid, tag, frames, keep_frames), daemon=True, name='expose').start()
+        job = (lambda: self._hdr_job(a, sid, tag, frames, keep_frames, ms_long)) if hdr else (lambda: self._shot_job(a, sid, tag, frames, keep_frames))
+        threading.Thread(target=self._run, args=(job,), daemon=True, name='expose').start()
         return sid
 
     def calibrate_flat(self, arm_id, n=4):
@@ -233,15 +245,14 @@ class Controller:
             self._dark_p99 = float(np.percentile(self.det.dark(500)[::4, ::4], 99))
         return p > self._dark_p99 + 400
 
-    def _shot_job(self, a, sid, tag, frames=1, keep_frames=False):
-        """frames exposures averaged, then matched darks (up to 4) averaged."""
-        kv, ma, ms = a['kv'], a['ma'], a['ms']
+    def _frames(self, kv, ma, ms, n, sid, first=True, keep=None, label=''):
+        """n exposures at one setting, averaged. Returns (mean raw, saturated-in-any mask, beams)."""
         acc, sat, beams = None, None, []
-        for i in range(frames):
-            if i:
+        for i in range(n):
+            if i or not first:
                 time.sleep(BETWEEN_FRAMES_S)
                 self._gen_setup(kv, ma, ms)
-                self._set('exposing', shot_id=sid, frame=i + 1, frames=frames)
+                self._set('exposing', shot_id=sid, frame=i + 1, frames=n, ms=ms, part=label)
             raw, beam = self._beam(kv, ma, ms)
             if not self._has_signal(raw):
                 log.warning('frame %d recorded no X-rays; retrying once', i + 1)
@@ -253,17 +264,60 @@ class Controller:
             acc = raw.astype(np.float64) if acc is None else acc + raw
             sat = (raw >= DETECTOR_MAX) if sat is None else (sat | (raw >= DETECTOR_MAX))
             beams.append(beam)
-            if keep_frames:
-                self.store.save_array(sid, f'frame_{i:02d}.tif', raw)
-            self.emit('frame_done', shot_id=sid, frame=i + 1, frames=frames)
-        raw = (acc / frames).astype(np.float32)
-        raw[sat] = DETECTOR_MAX                       # any saturated frame marks the pixel
+            if keep:
+                self.store.save_array(sid, f'{keep}{i:02d}.tif', raw)
+            self.emit('frame_done', shot_id=sid, frame=i + 1, frames=n, part=label)
+        return (acc / n).astype(np.float32), sat, beams
+
+    def _dark_avg(self, beams, n):
         integ = int(np.median([b['integration_ms'] for b in beams]))
-        n_dark = min(frames, 4)
-        dark = np.mean([self.det.dark(integ).astype(np.float32) for _ in range(n_dark)], axis=0).astype(np.float32)
+        return np.mean([self.det.dark(integ).astype(np.float32) for _ in range(min(n, 4))], axis=0).astype(np.float32)
+
+    def _shot_job(self, a, sid, tag, frames=1, keep_frames=False):
+        """frames exposures averaged, then matched darks (up to 4) averaged."""
+        kv, ma, ms = a['kv'], a['ma'], a['ms']
+        raw, sat, beams = self._frames(kv, ma, ms, frames, sid, keep='frame_' if keep_frames else None)
+        raw[sat] = DETECTOR_MAX                       # any saturated frame marks the pixel
+        dark = self._dark_avg(beams, frames)
+        self._finish(a, sid, tag, frames, raw, dark, sat, beams, {})
+
+    def _hdr_job(self, a, sid, tag, frames, keep_frames, ms_long):
+        """Exposure fusion: frames at the armed time, frames/2 at ms_long, merged by inverse variance
+        in units of the short exposure. Long-exposure pixels near saturation get no weight."""
+        kv, ma, ms = a['kv'], a['ma'], a['ms']
+        raw_b, sat_b, beams = self._frames(kv, ma, ms, frames, sid, keep='frame_' if keep_frames else None, label='short')
+        n_l = max(1, frames // 2)
+        raw_l, sat_l, beams_l = self._frames(kv, ma, ms_long, n_l, sid, first=False,
+                                             keep='long_' if keep_frames else None, label='long')
+        self._set('reading', shot_id=sid, part='darks')
+        dark_b, dark_l = self._dark_avg(beams, frames), self._dark_avg(beams_l, n_l)
+        self._set('processing', shot_id=sid, part='merge')
+        net_b, net_l = raw_b - dark_b, raw_l - dark_l
+        w = np.clip((HDR_KNEE - raw_l) / HDR_RAMP, 0, 1)
+        w[cv2.dilate(sat_l.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0] = 0
+        ok = (w >= 1) & (net_b > 300) & ~sat_b
+        if ok.sum() < 10000:
+            raise RuntimeError('HDR: too few pixels below saturation in the long exposure; use a shorter time or lower mA')
+        r = float(np.median(net_l[ok] / net_b[ok]))
+        F_eff = (frames + w * n_l * r).astype(np.float32)
+        merged = (frames * net_b + w * n_l * net_l) / F_eff
+        raw = dark_b + merged
+        raw[sat_b] = DETECTOR_MAX
+        fmap, _ = xp.to_output_geometry(F_eff, self.img.geo, fill=frames)
+        self.store.save_array(sid, 'weights.tif', fmap.astype(np.float16))
+        self.store.save_array(sid, 'raw_long.tif', raw_l); self.store.save_array(sid, 'dark_long.tif', dark_l)
+        hdr = {'factor': round(ms_long / ms, 2), 'ms_long': ms_long, 'frames_long': n_l, 'ratio': round(r, 3),
+               'long_used_fraction': round(float((w > 0).mean()), 3),
+               'effective_frames_median': round(float(np.median(F_eff)), 1),
+               'beam_s_long': round(float(np.mean([b['beam_s'] for b in beams_l])), 3)}
+        log.info('HDR merge %s', hdr)
+        self._finish(a, sid, tag, frames, raw, dark_b, sat_b, beams, {'hdr': hdr})
+
+    def _finish(self, a, sid, tag, frames, raw, dark, sat, beams, extra):
         beam = dict(beams[0]); beam['beam_s'] = round(float(np.mean([b['beam_s'] for b in beams])), 3)
         meta = {'id': sid, 'tag': tag, 'created': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'purpose': 'shot',
-                'kv': kv, 'ma': ma, 'ms': ms, 'frames': frames, 'darks': n_dark, 'readback': a['readback'], **beam,
+                'kv': a['kv'], 'ma': a['ma'], 'ms': a['ms'], 'frames': frames, 'darks': min(frames, 4),
+                'readback': a['readback'], **beam, **extra,
                 'raw_mean': round(float(raw.mean()), 1), 'saturated_fraction': float(sat.mean()),
                 'calibration': self.img.info, 'processed': False}
         self.store.save_array(sid, 'raw.tif', raw)

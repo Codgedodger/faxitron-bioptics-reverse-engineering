@@ -9,6 +9,10 @@ cors_origins = ["*"]            # tighten to your front end's origin when it exi
 pci = "0000:03:04.0"
 serial = "/dev/xray-gen"
 
+[detector]                      # PiXarray 4400 geometry, used for mm measurements
+pixel_mm = 0.048846
+sdd_mm = 589.28
+
 [storage]
 data_dir = "/var/lib/xrayd"     # needs Bioptics.cfg (factory geometry) in it
 

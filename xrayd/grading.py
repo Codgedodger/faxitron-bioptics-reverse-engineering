@@ -36,19 +36,23 @@ def guided(I, r, eps):
     return cv2.boxFilter(a, -1, k) * I + cv2.boxFilter(b, -1, k)
 
 def denoise_photon(T, open_net, frames, alpha, strength):
+    """frames: scalar, or a per-pixel map of effective frames (HDR fusion)."""
     S = np.clip(T * open_net, 0, None)
     c = (READ_NOISE / alpha) ** 2 + 0.375
     y = 2.0 * np.sqrt(S / alpha + c)                               # noise ~ 1/sqrt(frames)
+    sf = np.sqrt(np.maximum(frames, 1.0)).astype(np.float32)
+    y = y * sf                                                     # unit noise everywhere
     k = 65535.0 / (float(y.max()) + 1.0)
-    h = float(strength * 1.15 / np.sqrt(frames) * k)
+    h = float(strength * 1.15 * k)
     u = cv2.fastNlMeansDenoising((y * k).astype(np.uint16), h=[h], templateWindowSize=5,
                                  searchWindowSize=13, normType=cv2.NORM_L1)
-    y = u.astype(np.float32) / k
+    y = u.astype(np.float32) / k / sf
     S = alpha * np.clip((y / 2.0) ** 2 - c, 0, None)
     return np.clip(S / open_net, 1e-5, None)
 
 def grade(T, open_net, frames=1, alpha=0.38, denoise=1.0, detail=1.0, fine=0.5, equalize=2.0, deblur=0.0, mtf=None):
     """T: transmission (1.0 = open beam). open_net: net ADU of the open beam (per averaged frame).
+    frames: frames averaged, or a per-pixel effective-frames map (HDR) of T's shape.
     All strengths 0..3. Returns uint16 codes, attenuation = code * SCALE."""
     T = holes_fill(T.astype(np.float32))
     if denoise > 0:

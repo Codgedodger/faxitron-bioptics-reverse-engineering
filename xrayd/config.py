@@ -29,6 +29,8 @@ class Config:
     serial: str = '/dev/xray-gen'
     data_dir: str = '/var/lib/xrayd'
     arm_timeout_s: float = 30.0
+    pixel_mm: float = 0.048846     # detector pixel pitch
+    sdd_mm: float = 589.28         # source to detector distance
     limits: Limits = field(default_factory=Limits)
 
 def load(path=None):
@@ -43,6 +45,8 @@ def load(path=None):
     c.pci, c.serial = h.get('pci', c.pci), h.get('serial', c.serial)
     c.data_dir = raw.get('storage', {}).get('data_dir', c.data_dir)
     c.arm_timeout_s = float(raw.get('safety', {}).get('arm_timeout_s', c.arm_timeout_s))
+    d = raw.get('detector', {})
+    c.pixel_mm, c.sdd_mm = float(d.get('pixel_mm', c.pixel_mm)), float(d.get('sdd_mm', c.sdd_mm))
     c.limits = Limits(**raw.get('limits', {}))
     if len(c.token) < 24:
         raise SystemExit('config: server.token must be set (24+ characters)')
