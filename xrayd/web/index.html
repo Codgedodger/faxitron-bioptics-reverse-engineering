@@ -109,7 +109,6 @@
     <label class="chk"><input type="checkbox" id="invert"> Invert (dense = dark)</label>
     <div class="row"><button id="rot">Rotate 90°</button><button id="flip">Flip</button></div>
     <h2>Processing (server)</h2>
-    <label>Denoiser <select id="denoiser" style="width:150px"><option value="classic">Classic (NL-means)</option><option value="learned">Learned (Noise2Noise)</option></select></label>
     <div class="slider"><div class="top"><span>Denoise</span><b id="denoiseV"></b></div><input type="range" id="denoise" min="0" max="12" value="4"></div>
     <div class="slider"><div class="top"><span>Deblur (measured)</span><b id="deblurV"></b></div><input type="range" id="deblur" min="0" max="12" value="6"></div>
     <div class="slider"><div class="top"><span>Equalize (HDR)</span><b id="equalizeV"></b></div><input type="range" id="equalize" min="0" max="12" value="8"></div>
@@ -337,9 +336,8 @@ $('auto').onclick = autoWindow;
 
 // ---------------------------------------------------------------- data loading
 async function fetchData(id, physical) {
-  const dn = `&denoiser=${$('denoiser').value}`;
-  const q = physical ? `denoise=${$('denoise').value / 4}&detail=0&fine=0&equalize=0&deblur=0${dn}`        // true attenuation, for material ratios
-                     : `denoise=${$('denoise').value / 4}&detail=${$('detail').value / 4}&fine=${$('fine').value / 4}&equalize=${$('equalize').value / 4}&deblur=${$('deblur').value / 4}${dn}`;
+  const q = physical ? `denoise=${$('denoise').value / 4}&detail=0&fine=0&equalize=0&deblur=0`        // true attenuation, for material ratios
+                     : `denoise=${$('denoise').value / 4}&detail=${$('detail').value / 4}&fine=${$('fine').value / 4}&equalize=${$('equalize').value / 4}&deblur=${$('deblur').value / 4}`;
   const r = await fetch(`${API}/shots/${id}/data.bin?${q}`, { headers: { 'Authorization': 'Bearer ' + TOKEN } });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   const w = +r.headers.get('X-Width'), h = +r.headers.get('X-Height'), scale = +r.headers.get('X-Scale');
@@ -367,8 +365,6 @@ async function load(id, keepWindow) {
 let reloadTimer = 0;
 function scheduleReload() { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => S.shot && load(S.shot, true), 350); }
 $('lowshot').onchange = () => S.shot && load(S.shot, false);
-$('denoiser').value = localStorage.getItem('xrayd_denoiser') || 'classic';
-$('denoiser').onchange = () => { localStorage.setItem('xrayd_denoiser', $('denoiser').value); scheduleReload(); };
 
 // ---------------------------------------------------------------- export
 $('save').onclick = () => {
@@ -444,7 +440,7 @@ function setState(st) { const p = $('state'); p.textContent = st; p.className = 
 function connectEvents() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/events?token=${encodeURIComponent(TOKEN)}`);
   ws.onmessage = ev => { const m = JSON.parse(ev.data);
-    if (m.type === 'hello') { setState(m.status.state); const ok = !!m.status.learned_denoiser; $('denoiser').querySelector('[value=learned]').disabled = !ok; if (!ok) $('denoiser').value = 'classic'; }
+    if (m.type === 'hello') setState(m.status.state);
     if (m.type === 'state') { setState(m.state); if (m.frame) msg(`exposing frame ${m.frame} of ${m.frames}`); }
     if (m.type === 'beam_on') msg('beam on');
     if (m.type === 'beam_off') msg(`beam off (${m.beam_s} s), reading out`);

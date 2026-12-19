@@ -47,14 +47,11 @@ def denoise_photon(T, open_net, frames, alpha, strength):
     S = alpha * np.clip((y / 2.0) ** 2 - c, 0, None)
     return np.clip(S / open_net, 1e-5, None)
 
-def grade(T, open_net, frames=1, alpha=0.38, denoise=1.0, detail=1.0, fine=0.5, equalize=2.0, deblur=0.0, mtf=None, model=None):
+def grade(T, open_net, frames=1, alpha=0.38, denoise=1.0, detail=1.0, fine=0.5, equalize=2.0, deblur=0.0, mtf=None):
     """T: transmission (1.0 = open beam). open_net: net ADU of the open beam (per averaged frame).
     All strengths 0..3. Returns uint16 codes, attenuation = code * SCALE."""
     T = holes_fill(T.astype(np.float32))
-    if denoise > 0 and model:                                     # learned (Noise2Noise) denoiser
-        from . import n2n
-        T = n2n.denoise(T, open_net, frames, alpha, model, min(denoise, 1.0))
-    elif denoise > 0:
+    if denoise > 0:
         T = denoise_photon(T, open_net, frames, alpha, denoise)
     if deblur > 0 and mtf:                                         # undo the measured detector blur
         T = np.clip(wiener(T, mtf, deblur), 1e-5, None)

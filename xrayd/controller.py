@@ -54,7 +54,6 @@ class Controller:
             'generator': {'version': self.gen_version, 'port': self.cfg.serial},
             'detector': {'healthy': self.det.healthy, 'pci': self.cfg.pci},
             'calibration': {k: v for k, v in self.img.info.items() if k != 'mtf'} | ({'mtf50': self.img.info['mtf'].get('mtf50')} if self.img.info.get('mtf') else {}),
-            'learned_denoiser': bool(self.img.n2n_model),
             'limits': vars(self.cfg.limits),
         }
 

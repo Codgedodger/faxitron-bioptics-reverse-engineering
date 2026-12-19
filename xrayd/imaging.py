@@ -35,11 +35,6 @@ class Imaging:
         return T, open_net
 
     @property
-    def n2n_model(self):
-        p = os.path.join(self.store.root, 'models', 'n2n.pt')
-        return p if os.path.exists(p) else None
-
-    @property
     def mtf(self):
         return self.info.get('mtf') or mtf_mod.DEFAULT
 
