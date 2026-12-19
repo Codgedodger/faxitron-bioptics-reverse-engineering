@@ -4,8 +4,51 @@ Independent, open-source software to run a **BioVision** specimen X-ray cabinet 
 
 - **`xrayd`:** a service that drives the generator and the PiXarray 4400 detector directly, and serves a REST + WebSocket API on your LAN.
 - **Web viewer:** capture, gallery, and live colour grading on the GPU, with 16 colour maps, HDR tone mapping and dual-energy material colour.
-- **Imaging:** multi-frame averaging, matched darks, its own flat-field calibration, and photon-aware denoising.
+- **Imaging:** multi-frame averaging, HDR exposure fusion, matched darks, its own flat-field calibration, photon-aware denoising and measured-blur deblurring.
+- **Inspection:** automatic BGA ball check, mm rulers and notes saved with each shot, swipe compare between shots.
 - **Requirements:** no Windows and no vendor software.
+
+![A laptop motherboard, 40 kV, 8 × 2 s plus HDR, Gold colour map](docs/images/board-gold.jpg)
+
+## Pictures
+
+All images below are from one laptop motherboard in the cabinet's standard tray, taken and processed with this software. The detector pixel is 49 µm, and these shots are at about 1× magnification.
+
+**What the detector gives, and what xrayd makes of it.** The PiXarray 4400 reads out as 12 modules with their own gains, the lower bank mirrored. xrayd removes the dark signal, flattens the gain with its own flat-field calibration, repairs defective pixels, and stitches the modules using the machine's factory geometry.
+
+![Raw detector frame next to the corrected image](docs/images/raw-vs-corrected.jpg)
+
+**Enhancement, step by step**, on the CPU package (40 kV, 8 × 2 s plus 4 × 8 s HDR):
+1. Calibrated and stitched only.
+2. Photon-aware denoise: the noise model is measured from the flat calibration, so the filter strength matches the real noise in thin and dense areas alike.
+3. Deblur: inverts the detector blur, measured from flat frames (no test target needed).
+4. Equalize and local contrast: edge-preserving tone mapping, so the dense package and the thin board both land mid-range without halos.
+
+![The same CPU crop after each processing step](docs/images/enhancement-stages.jpg)
+
+**HDR exposure fusion.** Long exposures are merged in wherever they don't saturate. Same board, same settings, left without and right with HDR: noise in the dense CPU area falls by about 1.7×.
+
+![The same crop without and with HDR](docs/images/hdr-before-after.jpg)
+
+**Colour maps.** Window, gamma and colour run on the GPU in the browser, so changes are instant. 16 maps are built in; six are shown here on the memory area.
+
+![Six colour maps on the same crop](docs/images/colour-maps.jpg)
+
+**Full resolution.** Solder balls at native pixels, about 0.45 mm across.
+
+![Solder balls at pixel level](docs/images/ball-zoom.jpg)
+
+**BGA inspection.** Drag a box around a package: xrayd finds the ball array, ignores vias and other parts, measures each ball and marks outliers. Green is normal, orange is an odd size or shape, red a void or bridge, magenta a lattice spot with no ball. Marks are for review, not a pass/fail verdict.
+
+![BGA check on the CPU](docs/images/bga-inspection.jpg)
+
+**The web viewer**, with a BGA check, a ruler and a note on a shot:
+
+![The web viewer](docs/images/viewer.jpg)
+
+**Dual-energy material colour.** Two shots of the same scene at 25 kV and 40 kV; the colour shows how each material's attenuation changes with energy, which separates materials that look alike in a single shot.
+
+![Dual-energy material colour](docs/images/dual-energy.jpg)
 
 ## Independence, trademarks and intended use
 
