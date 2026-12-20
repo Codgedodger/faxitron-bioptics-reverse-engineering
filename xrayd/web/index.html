@@ -40,13 +40,15 @@
   #hud { position:absolute; left:10px; bottom:10px; background:rgba(0,0,0,.6); padding:5px 9px; border-radius:6px; font-variant-numeric:tabular-nums; color:#cfd3d8; pointer-events:none; white-space:pre; }
   #busy { position:absolute; right:12px; top:10px; background:rgba(0,0,0,.65); padding:5px 10px; border-radius:6px; display:none; }
   #empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); pointer-events:none; }
-  #shots { display:flex; flex-direction:column; gap:8px; }
-  .shot { display:grid; grid-template-columns: 72px 1fr auto; gap:8px; align-items:center; padding:5px; border:1px solid transparent; border-radius:8px; cursor:pointer; }
+  #shots { display:flex; flex-direction:column; gap:3px; }
+  .shot { display:grid; grid-template-columns: 54px 1fr auto; gap:8px; align-items:center; padding:4px; border:1px solid transparent; border-radius:7px; cursor:pointer; }
   .shot:hover { background:#1b1f25; } .shot.sel { border-color:var(--acc); background:#1d1a12; }
-  .shot img { width:72px; height:48px; object-fit:cover; border-radius:4px; background:#000; }
-  .shot .t { font-size:12px; } .shot .s { color:var(--dim); font-size:11px; }
-  .shot .del { background:none; border:none; color:var(--dim); padding:2px 6px; }
-  .shot .del:hover { color:var(--red); }
+  .shot img { width:54px; height:36px; object-fit:cover; border-radius:4px; background:#000; display:block; }
+  .shot > div { min-width:0; }
+  .shot .t { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .shot .s { color:var(--dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .shot .del { background:none; border:none; color:var(--dim); padding:2px 5px; visibility:hidden; }
+  .shot:hover .del { visibility:visible; } .shot .del:hover { color:var(--red); }
   #luts { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   .lut { border:1px solid #333a44; border-radius:6px; padding:4px; cursor:pointer; background:#0f1216; }
   .lut canvas { width:100%; height:10px; display:block; border-radius:3px; }
@@ -58,7 +60,17 @@
   .kv { display:grid; grid-template-columns:1fr auto; gap:2px 10px; font-size:12px; margin:6px 0; }
   .kv span { color:var(--dim); } .kv b { font-weight:500; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink); }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
-  #armbox { margin-top:8px; display:none; padding:8px; border-radius:8px; background:#2a2210; border:1px solid #5a4614; }
+  .armbox { margin-top:8px; display:none; padding:8px; border-radius:8px; background:#2a2210; border:1px solid #5a4614; }
+  details.sec { border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:10px; }
+  details.sec:last-child { border-bottom:0; }
+  details.sec > summary { list-style:none; cursor:pointer; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:2px 0 8px; display:flex; align-items:center; gap:7px; user-select:none; }
+  details.sec > summary::-webkit-details-marker { display:none; }
+  details.sec > summary::before { content:'\25B8'; font-size:10px; transition:transform .15s; }
+  details.sec[open] > summary::before { transform:rotate(90deg); }
+  details.sec > summary:hover { color:var(--ink); }
+  details.sec > summary .sum { margin-left:auto; text-transform:none; letter-spacing:0; font-size:11px; color:#a7adb5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  details.sec[open] > summary .sum.hide-open { display:none; }
+  #shotFilter { margin-bottom:8px; }
   #login { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; z-index:10; }
   #login div { background:var(--panel); padding:20px; border-radius:10px; width:360px; border:1px solid var(--line); }
 </style>
@@ -73,27 +85,52 @@
   </header>
 
   <aside>
-    <h2>Capture</h2>
-    <label>Preset <select id="preset" style="width:150px"></select></label>
-    <div class="grid3">
-      <div>kV<input type="number" id="kv" step="1" min="10" max="40" value="35"></div>
-      <div>mA<input type="number" id="ma" step="0.1" min="0.1" max="1" value="1"></div>
-      <div>ms<input type="number" id="ms" step="100" min="100" max="15000" value="3000"></div>
-    </div>
-    <div class="grid3" style="margin-top:6px">
-      <div>Frames<input type="number" id="frames" min="1" max="16" value="4"></div>
-      <div title="Also take half as many exposures this many times longer, and merge them: dense parts get far less noise">HDR<select id="hdr"><option value="0">off</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
-      <div>Tag<input type="text" id="tag" maxlength="40" placeholder="board"></div>
-    </div>
-    <div class="note" id="hdrNote" style="margin-top:4px"></div>
-    <div class="row" style="margin-top:8px"><button class="primary" id="arm">Arm</button></div>
-    <div id="armbox">
-      <div style="margin-bottom:6px">Armed: <b id="armtxt"></b> · <span id="armleft"></span>s</div>
-      <div class="row"><button class="danger" id="fire">FIRE</button><button id="disarm">Cancel</button></div>
-      <div class="note" style="margin-top:6px">Door closed? The interlock is hardware; firing with it open just fails.</div>
-    </div>
-    <h2>Shots</h2>
-    <div id="shots"></div>
+    <details class="sec" id="secCap" open>
+      <summary>Capture <span class="sum hide-open" id="capSum"></span></summary>
+      <label>Preset <select id="preset" style="width:150px"></select></label>
+      <div class="grid3">
+        <div>kV<input type="number" id="kv" step="1" min="10" max="40" value="35"></div>
+        <div>mA<input type="number" id="ma" step="0.1" min="0.1" max="1" value="1"></div>
+        <div>ms<input type="number" id="ms" step="100" min="100" max="15000" value="3000"></div>
+      </div>
+      <div class="grid3" style="margin-top:6px">
+        <div>Frames<input type="number" id="frames" min="1" max="16" value="4"></div>
+        <div title="Also take half as many exposures this many times longer, and merge them: dense parts get far less noise">HDR<select id="hdr"><option value="0">off</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
+        <div>Tag<input type="text" id="tag" maxlength="40" placeholder="board"></div>
+      </div>
+      <div class="note" id="hdrNote" style="margin-top:4px"></div>
+      <div class="row" style="margin-top:8px"><button class="primary" id="arm">Arm</button></div>
+      <div id="armbox" class="armbox">
+        <div style="margin-bottom:6px">Armed: <b id="armtxt"></b> · <span id="armleft"></span>s</div>
+        <div class="row"><button class="danger" id="fire">FIRE</button><button id="disarm">Cancel</button></div>
+        <div class="note" style="margin-top:6px">Door closed? The interlock is hardware; firing with it open just fails.</div>
+      </div>
+    </details>
+    <details class="sec" id="secCal">
+      <summary>Calibration <span class="sum" id="calSum"></span></summary>
+      <div class="kv" id="calInfo"></div>
+      <div class="grid3">
+        <div>kV<input type="number" id="ckv" step="1" min="10" max="40" value="40"></div>
+        <div>mA<input type="number" id="cma" step="0.1" min="0.1" max="1" value="1"></div>
+        <div>ms<input type="number" id="cms" step="100" min="100" max="15000" value="1500"></div>
+      </div>
+      <div class="grid3" style="margin-top:6px">
+        <div>Frames<input type="number" id="cn" min="2" max="16" value="8"></div>
+        <div style="grid-column:2/4; justify-content:flex-end"><button id="calArm">Arm flat calibration</button></div>
+      </div>
+      <div id="calBox" class="armbox">
+        <div style="margin-bottom:6px">Flat armed: <b id="caltxt"></b> · <span id="calLeft"></span>s</div>
+        <div class="row"><button class="danger" id="calGo">START FLAT</button><button id="calCancel">Cancel</button></div>
+        <div class="note" style="margin-top:6px">Chamber empty and door closed?</div>
+      </div>
+      <div class="note" style="margin-top:8px" title="Each exposure takes about 12 s including its matched dark. Use the kV you shoot most; 40 kV · 1 mA · 1.5 s gives an open-beam signal near 9,700.">Empty the chamber first. Replaces the gain, defect and blur maps for new shots. Rejected, and the old flat kept, if the open-beam signal is outside 1,500–12,000.</div>
+    </details>
+    <details class="sec" id="secShots" open>
+      <summary>Shots <span class="sum" id="shotSum"></span></summary>
+      <input type="text" id="shotFilter" placeholder="Filter: tag, kV, HDR, date (1219)">
+      <div id="shots"></div>
+      <div class="row"><button id="moreShots" style="display:none">Show more</button></div>
+    </details>
   </aside>
 
   <main id="viewer">
@@ -618,27 +655,42 @@ $('save').onclick = () => {
 };
 
 // ---------------------------------------------------------------- shots list
+function fmtMs(ms) { return ms >= 1000 ? `${+(ms / 1000).toFixed(2)} s` : `${ms} ms`; }
+const thumbs = {};
 async function thumb(img, id) {
+  if (thumbs[id]) { img.src = thumbs[id]; return; }
   const r = await fetch(`${API}/shots/${id}/thumb.png`, { headers: { 'Authorization': 'Bearer ' + TOKEN } });
-  if (r.ok) img.src = URL.createObjectURL(await r.blob());
+  if (r.ok) { thumbs[id] = URL.createObjectURL(await r.blob()); img.src = thumbs[id]; }
 }
-async function refreshShots(open) {
-  const list = (await api('GET', '/shots?limit=100')).filter(s => s.purpose !== 'flat'); S.shots = list;
-  const box = $('shots'); box.innerHTML = '';
-  const low = $('lowshot').value, cmp = $('cmpshot').value;
-  $('lowshot').innerHTML = '<option value="">off</option>'; $('cmpshot').innerHTML = '<option value="">off</option>';
-  for (const s of list) {
+let shotLimit = 30;
+function shotText(s) { return `${s.tag || ''} ${s.id} ${s.kv}kv ${s.kv} kv ${s.hdr ? 'hdr' : ''} ${s.note || ''}`.toLowerCase(); }
+function renderShots() {
+  const q = $('shotFilter').value.trim().toLowerCase().split(/\s+/).filter(Boolean), box = $('shots'); box.innerHTML = '';
+  const list = S.shots.filter(s => q.every(w => shotText(s).includes(w)));
+  for (const s of list.slice(0, shotLimit)) {
     const d = document.createElement('div'); d.className = 'shot' + (s.id === S.shot ? ' sel' : ''); d.dataset.id = s.id;
     const img = document.createElement('img'); d.append(img); if (s.processed) thumb(img, s.id);
-    const t = document.createElement('div');
-    t.innerHTML = `<div class="t"></div><div class="s">${s.kv} kV · ${s.ma} mA · ${s.ms} ms${(s.frames || 1) > 1 ? ' × ' + s.frames : ''}${s.hdr ? ' · HDR ' + s.hdr.factor + '×' : ''}<br>${s.id.slice(9, 15).replace(/(..)(..)(..)/, '$1:$2:$3')} ${s.id.slice(4, 8).replace(/(..)(..)/, '$1/$2')}</div>`;
-    t.firstChild.textContent = s.tag || 'shot'; d.append(t);
+    const t = document.createElement('div'), f = s.frames || 1;
+    t.innerHTML = `<div class="t"></div><div class="s">${s.kv} kV · ${s.ma} mA · ${fmtMs(s.ms)}${f > 1 ? ' ×' + f : ''}${s.hdr ? ' · HDR' : ''} · ${s.id.slice(9, 13).replace(/(..)(..)/, '$1:$2')} ${s.id.slice(6, 8)}/${s.id.slice(4, 6)}</div>`;
+    t.firstChild.textContent = s.tag || 'shot'; t.title = `${s.id}${s.hdr ? `\nHDR ${s.hdr.factor}× (${s.hdr.ms_long} ms × ${s.hdr.frames_long})` : ''}`; d.append(t);
     const del = document.createElement('button'); del.className = 'del'; del.textContent = '✕'; del.title = 'Delete shot';
     del.onclick = async ev => { ev.stopPropagation(); if (!confirm(`Delete ${s.id}? This cannot be undone.`)) return;
       await api('DELETE', `/shots/${s.id}`); if (S.shot === s.id) { S.shot = null; S.A = null; $('empty').style.display = 'flex'; draw(); } refreshShots(); };
     d.append(del); d.onclick = () => s.processed && load(s.id, false); box.append(d);
-    for (const sel of ['lowshot', 'cmpshot']) { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.tag || s.id.slice(9)} · ${s.kv} kV`; $(sel).append(o); }
   }
+  $('moreShots').style.display = list.length > shotLimit ? '' : 'none';
+  $('moreShots').textContent = `Show more (${list.length - shotLimit} older)`;
+  $('shotSum').textContent = q.length ? `${list.length} of ${S.shots.length}` : `${S.shots.length}`;
+}
+$('shotFilter').addEventListener('input', () => { shotLimit = 30; renderShots(); });
+$('moreShots').onclick = () => { shotLimit += 30; renderShots(); };
+async function refreshShots(open) {
+  S.shots = (await api('GET', '/shots?limit=300')).filter(s => s.purpose !== 'flat');
+  renderShots();
+  const low = $('lowshot').value, cmp = $('cmpshot').value;
+  $('lowshot').innerHTML = '<option value="">off</option>'; $('cmpshot').innerHTML = '<option value="">off</option>';
+  for (const s of S.shots) for (const sel of ['lowshot', 'cmpshot']) {
+    const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.tag || s.id.slice(9)} · ${s.kv} kV`; $(sel).append(o); }
   $('lowshot').value = low; $('cmpshot').value = cmp;
   if (open) load(open, false);
 }
@@ -647,7 +699,7 @@ async function refreshShots(open) {
 async function loadPresets() {
   const p = await api('GET', '/presets'); const sel = $('preset'); sel.innerHTML = '<option value="">custom</option>';
   for (const [k, v] of Object.entries(p)) { const o = document.createElement('option'); o.value = k; o.textContent = `${k} (${v.kv} kV)`; o.dataset.v = JSON.stringify(v); sel.append(o); }
-  sel.onchange = () => { const o = sel.selectedOptions[0]; if (!o.dataset.v) return; const v = JSON.parse(o.dataset.v); $('kv').value = v.kv; $('ma').value = v.ma; $('ms').value = v.ms; hdrNote(); };
+  sel.onchange = () => { const o = sel.selectedOptions[0]; if (!o.dataset.v) return; const v = JSON.parse(o.dataset.v); $('kv').value = v.kv; $('ma').value = v.ma; $('ms').value = v.ms; hdrNote(); capSum(); };
 }
 const MS_MAX = () => (S.limits && S.limits.ms_max) || 15000;
 function hdrPlan() { const f = +$('hdr').value, ms = +$('ms').value, n = +$('frames').value; if (!f) return null;
@@ -666,6 +718,7 @@ function showArm(a) {
 }
 $('arm').onclick = async () => {
   const p = hdrPlan(); if (p && !p.ok) return msg(`HDR: the long exposure is capped at ${MS_MAX()} ms, so arm ${Math.floor(MS_MAX() / 1.5)} ms or less`, true);
+  showCalArm(null);
   try { const kv = +$('kv').value, ma = +$('ma').value, ms = +$('ms').value;
         const r = await api('POST', '/arm', { kv, ma, ms }); showArm({ ...r, kv, ma, ms }); msg('armed: generator set to ' + r.readback); }
   catch (e) { msg('arm failed: ' + e.message, true); }
@@ -678,19 +731,65 @@ $('fire').onclick = async () => {
 $('disarm').onclick = async () => { showArm(null); await api('POST', '/disarm').catch(() => {}); };
 $('abort').onclick = async () => { showArm(null); try { await api('POST', '/abort'); msg('ABORT sent: beam off', true); } catch (e) { msg('abort failed: ' + e.message, true); } };
 
+// ---------------------------------------------------------------- left panel: sections, capture summary
+for (const d of document.querySelectorAll('details.sec')) {
+  const k = 'xrayd_sec_' + d.id, v = localStorage.getItem(k); if (v !== null) d.open = v === '1';
+  d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0'));
+}
+function capSum() { const f = +$('frames').value, h = +$('hdr').value;
+  $('capSum').textContent = `${$('kv').value} kV · ${$('ma').value} mA · ${fmtMs(+$('ms').value)}${f > 1 ? ' ×' + f : ''}${h ? ' · HDR ' + h + '×' : ''}`; }
+for (const id of ['kv', 'ma', 'ms', 'frames', 'hdr']) $(id).addEventListener('input', capSum);
+
+// ---------------------------------------------------------------- flat calibration
+function showCal(c) {
+  if (!c || c.source !== 'xrayd') { $('calInfo').innerHTML = '<span>Current flat</span><b>none yet</b>'; $('calSum').textContent = 'no flat'; return; }
+  const t = (c.version || '').replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d).*/, '$3/$2 $4:$5');
+  $('calInfo').innerHTML = `<span>Current flat</span><b>${c.kv} kV · ${c.ma} mA · ${fmtMs(c.ms)} × ${c.frames}</b>
+    <span>Taken</span><b>${t}</b>
+    <span>Signal</span><b>${Math.round(c.median_net)}</b>
+    <span>Noise / frame</span><b>${c.relative_noise_per_frame ? (c.relative_noise_per_frame * 100).toFixed(2) + '%' : '–'}</b>
+    <span>Defect pixels</span><b>${c.defects}</b>
+    <span>Blur (MTF50)</span><b>${c.mtf50 ? c.mtf50.toFixed(3) + ' cyc/px' : '–'}</b>`;
+  $('calSum').textContent = `${c.kv} kV · ${t}`;
+}
+let calArmed = null, calTimer = 0;
+function showCalArm(a) {
+  calArmed = a; $('calBox').style.display = a ? 'block' : 'none'; $('calArm').disabled = !!a; clearInterval(calTimer);
+  if (!a) return; $('caltxt').textContent = `${a.kv} kV · ${a.ma} mA · ${fmtMs(a.ms)} × ${a.n}`;
+  const end = Date.now() + a.expires_in * 1000;
+  const tick = () => { const s = Math.max(0, (end - Date.now()) / 1000); $('calLeft').textContent = s.toFixed(0); if (s <= 0) showCalArm(null); };
+  tick(); calTimer = setInterval(tick, 250);
+}
+$('calArm').onclick = async () => {
+  showArm(null);
+  const kv = +$('ckv').value, ma = +$('cma').value, ms = +$('cms').value, n = Math.min(16, Math.max(2, Math.round(+$('cn').value) || 8));
+  try { const r = await api('POST', '/arm', { kv, ma, ms }); showCalArm({ ...r, kv, ma, ms, n }); msg('flat calibration armed: generator set to ' + r.readback); }
+  catch (e) { msg('arm failed: ' + e.message, true); }
+};
+$('calGo').onclick = async () => {
+  if (!calArmed) return; const a = calArmed; showCalArm(null);
+  try { await api('POST', '/calibration/flat', { arm_id: a.arm_id, n: a.n }); msg(`flat calibration started: ${a.n} exposures, about ${Math.round(a.n * (a.ms / 1000 + 10.5) / 60 * 10) / 10} min`); }
+  catch (e) { msg('flat calibration failed: ' + e.message, true); }
+};
+$('calCancel').onclick = async () => { showCalArm(null); await api('POST', '/disarm').catch(() => {}); };
+
 // ---------------------------------------------------------------- live events
 function setState(st) { const p = $('state'); p.textContent = st; p.className = 'pill ' + st; }
 function connectEvents() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/events?token=${encodeURIComponent(TOKEN)}`);
   ws.onmessage = ev => { const m = JSON.parse(ev.data);
     if (m.type === 'hello') setState(m.status.state);
-    if (m.type === 'state') { setState(m.state); if (m.frame) msg(`exposing ${m.part === 'long' ? 'long ' : ''}frame ${m.frame} of ${m.frames}`);
+    if (m.type === 'state') { setState(m.state);
+                              if (m.calibration === 'flat') msg(m.state === 'processing' ? 'flat calibration: building gain and blur maps' : `flat calibration: exposure ${m.frame || 1} of ${m.frames || '?'}`);
+                              else if (m.frame) msg(`exposing ${m.part === 'long' ? 'long ' : ''}frame ${m.frame} of ${m.frames}`);
                               else if (m.part === 'darks') msg('reading dark frames'); else if (m.part === 'merge') msg('merging HDR exposures'); }
     if (m.type === 'beam_on') msg('beam on');
     if (m.type === 'beam_off') msg(`beam off (${m.beam_s} s), reading out`);
     if (m.type === 'frame_done') msg(`${m.part === 'long' ? 'long ' : ''}frame ${m.frame}/${m.frames} read`);
     if (m.type === 'shot_done') { msg('done: ' + m.shot_id); refreshShots(m.shot_id); }
-    if (m.type === 'calibration_done') msg('calibration done');
+    if (m.type === 'calibration_progress') msg(`flat calibration: ${m.frame} of ${m.frames} exposures done`);
+    if (m.type === 'calibration_done') { if (m.kind === 'dark') msg('dark check done');
+      else { msg(`new flat saved: open-beam signal ${Math.round(m.median_net)}, ${m.defects} defect pixels`); api('GET', '/status').then(st => showCal(st.calibration)).catch(() => {}); } }
     if (m.type === 'error') msg('error: ' + m.error, true);
     if (m.type === 'abort') msg('aborted', true);
   };
@@ -700,7 +799,7 @@ function connectEvents() {
 async function boot() {
   if (!TOKEN) return showLogin();
   let st; try { st = await api('GET', '/status'); } catch (e) { return; }
-  if (st.detector_geometry) S.pixmm = st.detector_geometry.pixel_mm; S.limits = st.limits;
+  if (st.detector_geometry) S.pixmm = st.detector_geometry.pixel_mm; S.limits = st.limits; showCal(st.calibration); capSum();
   setLut(LUTS[S.lut] ? S.lut : 'Gray'); resize(); connectEvents(); loadPresets(); loadLooks(); hdrNote(); await refreshShots();
   if (S.shots[0] && S.shots[0].processed) load(S.shots[0].id, false);
 }

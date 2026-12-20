@@ -91,7 +91,7 @@ Window, gamma, density bands, colour maps, inversion, rotation and dual-energy m
 
 Open `http://<host>:8740/` and paste the token. It offers:
 
-- capture (presets, frames, HDR, arm, fire, abort) and a gallery
+- capture (presets, frames, HDR, arm, fire, abort), flat calibration (arm, start, current flat's stats), and a filterable shot list, in collapsible sections
 - zoom and pan with a live readout of position (px and mm), attenuation and transmission; real pixels (no interpolation) above 200% zoom
 - tools: ruler (mm, using pixel pitch ÷ magnification), box, note, and BGA (drag a box around a package). Notes are saved with the shot; right-click deletes one, Ctrl+Z undoes
 - swipe compare against another shot with the same look
