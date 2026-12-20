@@ -82,9 +82,9 @@ def create_app(cfg=None):
     app.add_middleware(CORSMiddleware, allow_origins=cfg.cors_origins, allow_methods=['*'], allow_headers=['*'],
                        expose_headers=['X-Width', 'X-Height', 'X-Scale', 'X-Frames'])
 
-    def auth(request: Request, token: Optional[str] = Query(None)):
+    def auth(request: Request):
         h = request.headers.get('authorization', '')
-        got = h[7:] if h.lower().startswith('bearer ') else (token or '')
+        got = h[7:] if h.lower().startswith('bearer ') else ''
         if not hmac.compare_digest(got.encode(), cfg.token.encode()):
             raise HTTPException(401, 'bad or missing token')
 
@@ -372,10 +372,15 @@ def create_app(cfg=None):
         except Busy as e: raise busy(e)
 
     @app.websocket(r + '/events')
-    async def events(ws: WebSocket, token: Optional[str] = Query(None)):
-        if not hmac.compare_digest((token or '').encode(), cfg.token.encode()):
-            await ws.close(code=4401); return
+    async def events(ws: WebSocket):
+        """The client sends {"token": ...} as its first message, so the token never appears in a URL or a log."""
         await ws.accept()
+        try:
+            got = str(json.loads(await asyncio.wait_for(ws.receive_text(), 5.0)).get('token', ''))
+        except Exception:
+            await ws.close(code=4401); return
+        if not hmac.compare_digest(got.encode(), cfg.token.encode()):
+            await ws.close(code=4401); return
         q = asyncio.Queue(); hub.clients.add(q)
         try:
             await ws.send_text(json.dumps({'type': 'hello', 'status': ctl.status()}))

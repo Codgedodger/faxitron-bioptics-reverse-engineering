@@ -15,7 +15,8 @@ def call(method, path, body=None, tok=None, raw=False):
         return e.code, json.loads(e.read() or b'{}')
 async def watch(seconds, until=None):
     import websockets
-    async with websockets.connect(URL.replace('http', 'ws') + f'/events?token={token()}') as ws:
+    async with websockets.connect(URL.replace('http', 'ws') + '/events') as ws:
+        await ws.send(json.dumps({'token': token()}))
         t_end = time.time() + seconds
         while time.time() < t_end:
             try: m = json.loads(await asyncio.wait_for(ws.recv(), t_end - time.time()))

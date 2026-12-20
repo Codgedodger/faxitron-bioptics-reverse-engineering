@@ -8,13 +8,17 @@
   :root { --bg:#0d0f12; --panel:#15181d; --line:#262a31; --ink:#e6e8eb; --dim:#8d949e; --acc:#ffb547; --red:#e5484d; --ok:#3dd68c; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  #app { display:grid; grid-template-columns: 1fr 290px; grid-template-rows: 44px 1fr; height:100vh; }
+  #app { display:grid; grid-template-columns: 1fr 290px; grid-template-rows: 60px 1fr; height:100vh; }
   header { grid-column:1/3; display:flex; align-items:center; gap:12px; padding:0 14px; border-bottom:1px solid var(--line); background:var(--panel); }
-  header h1 { font-size:14px; margin:0; letter-spacing:.04em; }
-  .pill { padding:3px 10px; border-radius:99px; background:#222830; color:var(--dim); font-weight:600; font-size:12px; }
+  header h1 { font-size:16px; margin:0 4px 0 0; letter-spacing:.06em; }
+  header { gap:10px !important; padding:0 16px !important; }
+  .pill { padding:6px 14px; border-radius:99px; background:#222830; color:var(--dim); font-weight:700; font-size:13px; letter-spacing:.02em; min-width:64px; text-align:center; }
   .pill.armed { background:#4a3a12; color:var(--acc); } .pill.exposing { background:#5a1d20; color:#ffb4b6; }
   .pill.reading, .pill.processing { background:#163a4a; color:#9fe0ff; } .pill.error { background:var(--red); color:#fff; }
-  #msg { color:var(--dim); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #msg { color:#b4bac2; flex:1; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #abort { padding:10px 18px; font-size:14px; letter-spacing:.04em; }
+  #hdrFire { padding:10px 22px; font-size:15px; letter-spacing:.06em; display:none; animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(229,72,77,.25); } }
   button { background:#252a32; color:var(--ink); border:1px solid #333a44; border-radius:6px; padding:6px 10px; font:inherit; cursor:pointer; }
   button:hover { background:#2d333c; } button:disabled { opacity:.45; cursor:default; }
   button.primary { background:var(--acc); color:#1a1200; border-color:var(--acc); font-weight:700; }
@@ -40,15 +44,15 @@
   #hud { position:absolute; left:10px; bottom:10px; background:rgba(0,0,0,.6); padding:5px 9px; border-radius:6px; font-variant-numeric:tabular-nums; color:#cfd3d8; pointer-events:none; white-space:pre; }
   #busy { position:absolute; right:12px; top:10px; background:rgba(0,0,0,.65); padding:5px 10px; border-radius:6px; display:none; }
   #empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); pointer-events:none; }
-  #shots { display:flex; flex-direction:column; gap:3px; }
-  .shot { display:grid; grid-template-columns: 54px 1fr auto; gap:8px; align-items:center; padding:4px; border:1px solid transparent; border-radius:7px; cursor:pointer; }
-  .shot:hover { background:#1b1f25; } .shot.sel { border-color:var(--acc); background:#1d1a12; }
-  .shot img { width:54px; height:36px; object-fit:cover; border-radius:4px; background:#000; display:block; }
-  .shot > div { min-width:0; }
-  .shot .t { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .shot .s { color:var(--dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .shot .del { background:none; border:none; color:var(--dim); padding:2px 5px; visibility:hidden; }
-  .shot:hover .del { visibility:visible; } .shot .del:hover { color:var(--red); }
+  #shots { display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:10px; }
+  .shot { position:relative; display:flex; flex-direction:column; gap:6px; padding:7px; border:1px solid #2a2f37; border-radius:10px; cursor:pointer; background:#12151a; min-width:0; }
+  .shot:hover { border-color:#4b5360; background:#1b1f25; } .shot.sel { border-color:var(--acc); background:#1d1a12; }
+  .shot img { width:100%; aspect-ratio:3/2; object-fit:cover; border-radius:7px; background:#000; display:block; }
+  .shot > div { min-width:0; padding:0 2px; }
+  .shot .t { font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .shot .s { color:var(--dim); font-size:12px; line-height:1.35; }
+  .shot .del { position:absolute; top:12px; right:12px; background:rgba(0,0,0,.7); border:none; color:#ddd; padding:3px 8px; border-radius:7px; visibility:hidden; font-size:13px; }
+  .shot:hover .del { visibility:visible; } .shot .del:hover { color:#fff; background:var(--red); }
   #luts { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   .lut { border:1px solid #333a44; border-radius:6px; padding:4px; cursor:pointer; background:#0f1216; }
   .lut canvas { width:100%; height:10px; display:block; border-radius:3px; }
@@ -61,16 +65,23 @@
   .kv span { color:var(--dim); } .kv b { font-weight:500; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink); }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
   .armbox { margin-top:8px; display:none; padding:8px; border-radius:8px; background:#2a2210; border:1px solid #5a4614; }
-  #menus { display:flex; gap:6px; margin-left:6px; }
+  #menus { display:flex; gap:8px; margin-left:4px; }
   .menu { position:relative; }
-  .mbtn { display:flex; align-items:center; gap:6px; padding:5px 10px; background:#1d2127; }
-  .mbtn i { font-style:normal; color:var(--dim); font-size:10px; }
-  .mbtn .sum { color:#a7adb5; font-size:11px; font-variant-numeric:tabular-nums; }
+  .mbtn { display:flex; align-items:center; gap:9px; padding:10px 15px; background:#1d2127; border-radius:10px; font-size:14.5px; border-color:#363d47; }
+  .mbtn b { font-weight:600; }
+  .mbtn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; flex:none; color:var(--acc); }
+  .mbtn i { font-style:normal; color:var(--dim); font-size:11px; }
+  .mbtn .sum { color:#a7adb5; font-size:12.5px; font-variant-numeric:tabular-nums; padding-left:9px; border-left:1px solid #3a414b; }
   .mbtn .sum:empty { display:none; }
   .menu.open .mbtn { border-color:var(--acc); background:#2a2416; }
-  .drop { position:absolute; top:calc(100% + 8px); left:0; width:310px; max-height:calc(100vh - 64px); overflow:auto; display:none; z-index:30;
-          background:var(--panel); border:1px solid #333a44; border-radius:10px; padding:12px; box-shadow:0 14px 40px rgba(0,0,0,.55); }
-  .drop.wide { width:360px; }
+  .drop { position:absolute; top:calc(100% + 10px); left:0; width:390px; max-height:calc(100vh - 80px); overflow:auto; display:none; z-index:30; font-size:14px;
+          background:var(--panel); border:1px solid #39404a; border-radius:12px; padding:16px; box-shadow:0 18px 50px rgba(0,0,0,.6); }
+  .drop.wide { width:min(780px, calc(100vw - 340px)); }
+  .drop input[type=number], .drop input[type=text], .drop select { font-size:14px; padding:8px 10px; }
+  .drop button { padding:9px 12px; font-size:14px; }
+  .drop .grid3 { gap:10px; } .drop .grid3 div { font-size:12px; gap:4px; }
+  .drop label { font-size:13px; } .drop .note { font-size:12px; line-height:1.45; } .drop .kv { font-size:13px; gap:4px 12px; }
+  .drop .armbox { padding:12px; } .drop .armbox button { padding:11px; font-size:15px; }
   .menu.open .drop { display:block; }
   details.sec { border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:10px; }
   details.sec:last-child { border-bottom:0; }
@@ -92,7 +103,7 @@
     <h1>XRAYD</h1>
     <span id="state" class="pill">offline</span>
     <nav id="menus">
-      <div class="menu" id="mCap"><button class="mbtn">Capture <span class="sum" id="capSum"></span><i>▾</i></button>
+      <div class="menu" id="mCap"><button class="mbtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="8.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg><b>Capture</b><span class="sum" id="capSum"></span><i>▾</i></button>
         <div class="drop">
       <label>Preset <select id="preset" style="width:150px"></select></label>
       <div class="grid3">
@@ -113,13 +124,13 @@
         <div class="note" style="margin-top:6px">Door closed? The interlock is hardware; firing with it open just fails.</div>
       </div>
         </div></div>
-      <div class="menu" id="mShots"><button class="mbtn">Shots <span class="sum" id="shotSum"></span><i>▾</i></button>
+      <div class="menu" id="mShots"><button class="mbtn"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><b>Shots</b><span class="sum" id="shotSum"></span><i>▾</i></button>
         <div class="drop wide">
       <input type="text" id="shotFilter" placeholder="Filter: tag, kV, HDR, date (1219)">
       <div id="shots"></div>
       <div class="row"><button id="moreShots" style="display:none">Show more</button></div>
         </div></div>
-      <div class="menu" id="mCal"><button class="mbtn">Calibration <span class="sum" id="calSum"></span><i>▾</i></button>
+      <div class="menu" id="mCal"><button class="mbtn"><svg viewBox="0 0 24 24"><path d="M3 6h11M18 6h3M3 12h4M11 12h10M3 18h13M20 18h1"/><circle cx="16" cy="6" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="18" cy="18" r="2.2"/></svg><b>Calibration</b><span class="sum" id="calSum"></span><i>▾</i></button>
         <div class="drop">
       <div class="kv" id="calInfo"></div>
       <div class="grid3">
@@ -139,6 +150,7 @@
       <div class="note" style="margin-top:8px" title="Each exposure takes about 12 s including its matched dark. Use the kV you shoot most; 40 kV · 1 mA · 1.5 s gives an open-beam signal near 9,700.">Empty the chamber first. Replaces the gain, defect and blur maps for new shots. Rejected, and the old flat kept, if the open-beam signal is outside 1,500–12,000.</div>
         </div></div>
     </nav>
+    <button class="danger" id="hdrFire" title="Fire the armed exposure">FIRE</button>
     <span id="msg"></span>
     <button class="danger" id="abort" title="Beam off now">ABORT</button>
   </header>
@@ -682,7 +694,7 @@ function renderShots() {
     const d = document.createElement('div'); d.className = 'shot' + (s.id === S.shot ? ' sel' : ''); d.dataset.id = s.id;
     const img = document.createElement('img'); d.append(img); if (s.processed) thumb(img, s.id);
     const t = document.createElement('div'), f = s.frames || 1;
-    t.innerHTML = `<div class="t"></div><div class="s">${s.kv} kV · ${s.ma} mA · ${fmtMs(s.ms)}${f > 1 ? ' ×' + f : ''}${s.hdr ? ' · HDR' : ''} · ${s.id.slice(9, 13).replace(/(..)(..)/, '$1:$2')} ${s.id.slice(6, 8)}/${s.id.slice(4, 6)}</div>`;
+    t.innerHTML = `<div class="t"></div><div class="s">${s.kv} kV · ${s.ma} mA · ${fmtMs(s.ms)}${f > 1 ? ' ×' + f : ''}${s.hdr ? ' · HDR' : ''}<br>${s.id.slice(6, 8)}/${s.id.slice(4, 6)} ${s.id.slice(9, 13).replace(/(..)(..)/, '$1:$2')}</div>`;
     t.firstChild.textContent = s.tag || 'shot'; t.title = `${s.id}${s.hdr ? `\nHDR ${s.hdr.factor}× (${s.hdr.ms_long} ms × ${s.hdr.frames_long})` : ''}`; d.append(t);
     const del = document.createElement('button'); del.className = 'del'; del.textContent = '✕'; del.title = 'Delete shot';
     del.onclick = async ev => { ev.stopPropagation(); if (!confirm(`Delete ${s.id}? This cannot be undone.`)) return;
@@ -703,7 +715,8 @@ async function refreshShots(open) {
   for (const s of S.shots) for (const sel of ['lowshot', 'cmpshot']) {
     const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.tag || s.id.slice(9)} · ${s.kv} kV`; $(sel).append(o); }
   $('lowshot').value = low; $('cmpshot').value = cmp;
-  if (open) load(open, false);
+  const o = open && S.shots.find(s => s.id === open);
+  if (o && o.processed) load(open, false);
 }
 
 // ---------------------------------------------------------------- capture
@@ -728,8 +741,10 @@ function hdrNote() { const p = hdrPlan(), e = expoEstimate(), lines = [];
 for (const id of ['kv', 'ma']) $(id).addEventListener('input', hdrNote);
 for (const id of ['hdr', 'ms', 'frames']) $(id).addEventListener('input', hdrNote);
 let armed = null, armTimer = 0;
+function updateHdrFire() { const b = $('hdrFire'); b.style.display = (armed || calArmed) ? 'block' : 'none'; b.textContent = calArmed ? 'START FLAT' : 'FIRE'; }
+$('hdrFire').onclick = () => { if (armed) $('fire').click(); else if (calArmed) $('calGo').click(); };
 function showArm(a) {
-  armed = a; $('armbox').style.display = a ? 'block' : 'none'; $('arm').disabled = !!a; clearInterval(armTimer);
+  armed = a; updateHdrFire(); $('armbox').style.display = a ? 'block' : 'none'; $('arm').disabled = !!a; clearInterval(armTimer);
   if (!a) return; const p = hdrPlan(); $('armtxt').textContent = `${a.kv} kV · ${a.ma} mA · ${a.ms} ms × ${$('frames').value}${p ? ` + HDR ${p.long} ms × ${p.n}` : ''}`;
   const end = Date.now() + a.expires_in * 1000;
   const tick = () => { const s = Math.max(0, (end - Date.now()) / 1000); $('armleft').textContent = s.toFixed(0); if (s <= 0) showArm(null); };
@@ -786,7 +801,7 @@ function showCal(c) {
 }
 let calArmed = null, calTimer = 0;
 function showCalArm(a) {
-  calArmed = a; $('calBox').style.display = a ? 'block' : 'none'; $('calArm').disabled = !!a; clearInterval(calTimer);
+  calArmed = a; updateHdrFire(); $('calBox').style.display = a ? 'block' : 'none'; $('calArm').disabled = !!a; clearInterval(calTimer);
   if (!a) return; $('caltxt').textContent = `${a.kv} kV · ${a.ma} mA · ${fmtMs(a.ms)} × ${a.n}`;
   const end = Date.now() + a.expires_in * 1000;
   const tick = () => { const s = Math.max(0, (end - Date.now()) / 1000); $('calLeft').textContent = s.toFixed(0); if (s <= 0) showCalArm(null); };
@@ -808,31 +823,37 @@ $('calCancel').onclick = async () => { showCalArm(null); await api('POST', '/dis
 
 // ---------------------------------------------------------------- live events
 function setState(st) { const p = $('state'); p.textContent = st; p.className = 'pill ' + st; }
+let lastShotSeen = null;
+function handleEvent(m) {
+  if (m.type === 'hello') { setState(m.status.state); const ls = m.status.last_shot;
+    if (ls && ls !== lastShotSeen) { lastShotSeen = ls; refreshShots(ls); } }      // a shot finished while we were away
+  if (m.type === 'state') { setState(m.state);
+    if (m.calibration === 'flat') msg(m.state === 'processing' ? 'flat calibration: building gain and blur maps' : `flat calibration: exposure ${m.frame || 1} of ${m.frames || '?'}`);
+    else if (m.frame) msg(`exposing ${m.part === 'long' ? 'long ' : ''}frame ${m.frame} of ${m.frames}`);
+    else if (m.part === 'darks') msg('reading dark frames'); else if (m.part === 'merge') msg('merging HDR exposures');
+    else if (m.state === 'processing') msg('processing the image…'); }
+  if (m.type === 'beam_on') msg('beam on');
+  if (m.type === 'beam_off') msg(`beam off (${m.beam_s} s), reading out`);
+  if (m.type === 'frame_done') msg(`${m.part === 'long' ? 'long ' : ''}frame ${m.frame}/${m.frames} read`);
+  if (m.type === 'shot_done') { lastShotSeen = m.shot_id; msg('new shot ready: ' + m.shot_id); closeMenus(true); refreshShots(m.shot_id); }
+  if (m.type === 'calibration_progress') msg(`flat calibration: ${m.frame} of ${m.frames} exposures done`);
+  if (m.type === 'calibration_done') { if (m.kind === 'dark') msg('dark check done');
+    else { msg(`new flat saved: open-beam signal ${Math.round(m.median_net)}, ${m.defects} defect pixels`); api('GET', '/status').then(st => showCal(st.calibration)).catch(() => {}); } }
+  if (m.type === 'error') msg('error: ' + m.error, true);
+  if (m.type === 'abort') msg('aborted', true);
+}
 function connectEvents() {
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/events?token=${encodeURIComponent(TOKEN)}`);
-  ws.onmessage = ev => { const m = JSON.parse(ev.data);
-    if (m.type === 'hello') setState(m.status.state);
-    if (m.type === 'state') { setState(m.state);
-                              if (m.calibration === 'flat') msg(m.state === 'processing' ? 'flat calibration: building gain and blur maps' : `flat calibration: exposure ${m.frame || 1} of ${m.frames || '?'}`);
-                              else if (m.frame) msg(`exposing ${m.part === 'long' ? 'long ' : ''}frame ${m.frame} of ${m.frames}`);
-                              else if (m.part === 'darks') msg('reading dark frames'); else if (m.part === 'merge') msg('merging HDR exposures'); }
-    if (m.type === 'beam_on') msg('beam on');
-    if (m.type === 'beam_off') msg(`beam off (${m.beam_s} s), reading out`);
-    if (m.type === 'frame_done') msg(`${m.part === 'long' ? 'long ' : ''}frame ${m.frame}/${m.frames} read`);
-    if (m.type === 'shot_done') { msg('done: ' + m.shot_id); refreshShots(m.shot_id); }
-    if (m.type === 'calibration_progress') msg(`flat calibration: ${m.frame} of ${m.frames} exposures done`);
-    if (m.type === 'calibration_done') { if (m.kind === 'dark') msg('dark check done');
-      else { msg(`new flat saved: open-beam signal ${Math.round(m.median_net)}, ${m.defects} defect pixels`); api('GET', '/status').then(st => showCal(st.calibration)).catch(() => {}); } }
-    if (m.type === 'error') msg('error: ' + m.error, true);
-    if (m.type === 'abort') msg('aborted', true);
-  };
-  ws.onclose = () => { setState('offline'); setTimeout(connectEvents, 2000); };
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/events`);
+  ws.onopen = () => ws.send(JSON.stringify({ token: TOKEN }));
+  ws.onmessage = ev => { try { handleEvent(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
+  ws.onclose = ev => { setState('offline'); if (ev.code === 4401) return showLogin(); setTimeout(connectEvents, 2000); };
 }
 
 async function boot() {
   if (!TOKEN) return showLogin();
   let st; try { st = await api('GET', '/status'); } catch (e) { return; }
   if (st.detector_geometry) S.pixmm = st.detector_geometry.pixel_mm; S.limits = st.limits; showCal(st.calibration); capSum();
+  lastShotSeen = st.last_shot;
   setLut(LUTS[S.lut] ? S.lut : 'Gray'); resize(); connectEvents(); loadPresets(); loadLooks(); hdrNote(); await refreshShots();
   if (S.shots[0] && S.shots[0].processed) load(S.shots[0].id, false);
 }

@@ -2,7 +2,7 @@
 
 `xrayd` owns the detector and the generator, and front ends talk only to it. Base URL: `http://<host>:8740/api/v1`. Interactive docs are at `/api/v1/docs`.
 
-**Auth:** every request carries `Authorization: Bearer <token>`. The token is `server.token` in `/etc/xrayd/config.toml`. Image URLs and the WebSocket also accept `?token=<token>`, for `<img>` tags and browsers. Keep the service on the LAN.
+**Auth:** every request carries `Authorization: Bearer <token>`. The token is `server.token` in `/etc/xrayd/config.toml`. The WebSocket takes it as its first message, `{"token": "<token>"}`. Tokens are never accepted in URLs, so they don't end up in logs or browser history. Keep the service on the LAN.
 
 ## Exposures take two steps
 
@@ -42,7 +42,7 @@ A request without a fresh `arm_id` cannot fire the tube. Limits come from the co
 | GET | `/calibration` | | current calibration source and stats |
 | POST | `/calibration/flat` | `{arm_id, n}` | `202`. Takes *n* (2–16) open-field exposures with matched darks and makes a new gain and defect map. **Empty the chamber first** |
 | POST | `/calibration/dark` | `{ms, n}` | `202`. Dark-noise check, no X-rays |
-| WS | `/events?token=` | | JSON events (below) |
+| WS | `/events` | first message `{"token": "<token>"}` | JSON events (below); closes with code 4401 on a bad token |
 
 Errors: `400` for bad input or limits, `401` for a bad token, `404` for an unknown shot, `409` when busy or the shot isn't processed yet.
 
