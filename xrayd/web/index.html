@@ -8,8 +8,8 @@
   :root { --bg:#0d0f12; --panel:#15181d; --line:#262a31; --ink:#e6e8eb; --dim:#8d949e; --acc:#ffb547; --red:#e5484d; --ok:#3dd68c; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  #app { display:grid; grid-template-columns: 260px 1fr 290px; grid-template-rows: 44px 1fr; height:100vh; }
-  header { grid-column:1/4; display:flex; align-items:center; gap:12px; padding:0 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+  #app { display:grid; grid-template-columns: 1fr 290px; grid-template-rows: 44px 1fr; height:100vh; }
+  header { grid-column:1/3; display:flex; align-items:center; gap:12px; padding:0 14px; border-bottom:1px solid var(--line); background:var(--panel); }
   header h1 { font-size:14px; margin:0; letter-spacing:.04em; }
   .pill { padding:3px 10px; border-radius:99px; background:#222830; color:var(--dim); font-weight:600; font-size:12px; }
   .pill.armed { background:#4a3a12; color:var(--acc); } .pill.exposing { background:#5a1d20; color:#ffb4b6; }
@@ -61,6 +61,17 @@
   .kv span { color:var(--dim); } .kv b { font-weight:500; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink); }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
   .armbox { margin-top:8px; display:none; padding:8px; border-radius:8px; background:#2a2210; border:1px solid #5a4614; }
+  #menus { display:flex; gap:6px; margin-left:6px; }
+  .menu { position:relative; }
+  .mbtn { display:flex; align-items:center; gap:6px; padding:5px 10px; background:#1d2127; }
+  .mbtn i { font-style:normal; color:var(--dim); font-size:10px; }
+  .mbtn .sum { color:#a7adb5; font-size:11px; font-variant-numeric:tabular-nums; }
+  .mbtn .sum:empty { display:none; }
+  .menu.open .mbtn { border-color:var(--acc); background:#2a2416; }
+  .drop { position:absolute; top:calc(100% + 8px); left:0; width:310px; max-height:calc(100vh - 64px); overflow:auto; display:none; z-index:30;
+          background:var(--panel); border:1px solid #333a44; border-radius:10px; padding:12px; box-shadow:0 14px 40px rgba(0,0,0,.55); }
+  .drop.wide { width:360px; }
+  .menu.open .drop { display:block; }
   details.sec { border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:10px; }
   details.sec:last-child { border-bottom:0; }
   details.sec > summary { list-style:none; cursor:pointer; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:2px 0 8px; display:flex; align-items:center; gap:7px; user-select:none; }
@@ -80,13 +91,9 @@
   <header>
     <h1>XRAYD</h1>
     <span id="state" class="pill">offline</span>
-    <span id="msg"></span>
-    <button class="danger" id="abort" title="Beam off now">ABORT</button>
-  </header>
-
-  <aside>
-    <details class="sec" id="secCap" open>
-      <summary>Capture <span class="sum hide-open" id="capSum"></span></summary>
+    <nav id="menus">
+      <div class="menu" id="mCap"><button class="mbtn">Capture <span class="sum" id="capSum"></span><i>▾</i></button>
+        <div class="drop">
       <label>Preset <select id="preset" style="width:150px"></select></label>
       <div class="grid3">
         <div>kV<input type="number" id="kv" step="1" min="10" max="40" value="35"></div>
@@ -105,9 +112,15 @@
         <div class="row"><button class="danger" id="fire">FIRE</button><button id="disarm">Cancel</button></div>
         <div class="note" style="margin-top:6px">Door closed? The interlock is hardware; firing with it open just fails.</div>
       </div>
-    </details>
-    <details class="sec" id="secCal">
-      <summary>Calibration <span class="sum" id="calSum"></span></summary>
+        </div></div>
+      <div class="menu" id="mShots"><button class="mbtn">Shots <span class="sum" id="shotSum"></span><i>▾</i></button>
+        <div class="drop wide">
+      <input type="text" id="shotFilter" placeholder="Filter: tag, kV, HDR, date (1219)">
+      <div id="shots"></div>
+      <div class="row"><button id="moreShots" style="display:none">Show more</button></div>
+        </div></div>
+      <div class="menu" id="mCal"><button class="mbtn">Calibration <span class="sum" id="calSum"></span><i>▾</i></button>
+        <div class="drop">
       <div class="kv" id="calInfo"></div>
       <div class="grid3">
         <div>kV<input type="number" id="ckv" step="1" min="10" max="40" value="40"></div>
@@ -124,14 +137,12 @@
         <div class="note" style="margin-top:6px">Chamber empty and door closed?</div>
       </div>
       <div class="note" style="margin-top:8px" title="Each exposure takes about 12 s including its matched dark. Use the kV you shoot most; 40 kV · 1 mA · 1.5 s gives an open-beam signal near 9,700.">Empty the chamber first. Replaces the gain, defect and blur maps for new shots. Rejected, and the old flat kept, if the open-beam signal is outside 1,500–12,000.</div>
-    </details>
-    <details class="sec" id="secShots" open>
-      <summary>Shots <span class="sum" id="shotSum"></span></summary>
-      <input type="text" id="shotFilter" placeholder="Filter: tag, kV, HDR, date (1219)">
-      <div id="shots"></div>
-      <div class="row"><button id="moreShots" style="display:none">Show more</button></div>
-    </details>
-  </aside>
+        </div></div>
+    </nav>
+    <span id="msg"></span>
+    <button class="danger" id="abort" title="Beam off now">ABORT</button>
+  </header>
+
 
   <main id="viewer">
     <canvas id="gl"></canvas>
@@ -676,7 +687,7 @@ function renderShots() {
     const del = document.createElement('button'); del.className = 'del'; del.textContent = '✕'; del.title = 'Delete shot';
     del.onclick = async ev => { ev.stopPropagation(); if (!confirm(`Delete ${s.id}? This cannot be undone.`)) return;
       await api('DELETE', `/shots/${s.id}`); if (S.shot === s.id) { S.shot = null; S.A = null; $('empty').style.display = 'flex'; draw(); } refreshShots(); };
-    d.append(del); d.onclick = () => s.processed && load(s.id, false); box.append(d);
+    d.append(del); d.onclick = () => { if (!s.processed) return; load(s.id, false); closeMenus(true); }; box.append(d);
   }
   $('moreShots').style.display = list.length > shotLimit ? '' : 'none';
   $('moreShots').textContent = `Show more (${list.length - shotLimit} older)`;
@@ -725,13 +736,25 @@ $('arm').onclick = async () => {
 };
 $('fire').onclick = async () => {
   if (!armed) return; const id = armed.arm_id; showArm(null);
+  closeMenus(true);
   try { const r = await api('POST', '/shots', { arm_id: id, tag: $('tag').value, frames: +$('frames').value, hdr: +$('hdr').value }); msg('exposing ' + r.shot_id); }
   catch (e) { msg('fire failed: ' + e.message, true); }
 };
-$('disarm').onclick = async () => { showArm(null); await api('POST', '/disarm').catch(() => {}); };
+$('disarm').onclick = async () => { showArm(null); await api('POST', '/disarm').catch(() => {}); msg('disarmed'); closeMenus(true); };
 $('abort').onclick = async () => { showArm(null); try { await api('POST', '/abort'); msg('ABORT sent: beam off', true); } catch (e) { msg('abort failed: ' + e.message, true); } };
 
-// ---------------------------------------------------------------- left panel: sections, capture summary
+// ---------------------------------------------------------------- header menus
+function openMenu(id) { document.querySelectorAll('.menu').forEach(m => m.classList.toggle('open', m.id === id && !m.classList.contains('open'))); }
+function closeMenus(force) { document.querySelectorAll('.menu.open').forEach(m => {
+  if (!force && ((m.id === 'mCap' && armed) || (m.id === 'mCal' && calArmed))) return;      // keep an armed panel in view
+  m.classList.remove('open'); }); }
+document.querySelectorAll('.menu > .mbtn').forEach(b => b.onclick = e => { e.stopPropagation(); openMenu(b.parentElement.id); });
+document.addEventListener('mousedown', e => { if (!e.target.closest('.menu')) closeMenus(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(false); });
+$('state').style.cursor = 'pointer'; $('state').title = 'Open the capture menu';
+$('state').onclick = () => openMenu(calArmed ? 'mCal' : 'mCap');
+
+// ---------------------------------------------------------------- capture summary
 for (const d of document.querySelectorAll('details.sec')) {
   const k = 'xrayd_sec_' + d.id, v = localStorage.getItem(k); if (v !== null) d.open = v === '1';
   d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0'));
@@ -768,10 +791,11 @@ $('calArm').onclick = async () => {
 };
 $('calGo').onclick = async () => {
   if (!calArmed) return; const a = calArmed; showCalArm(null);
+  closeMenus(true);
   try { await api('POST', '/calibration/flat', { arm_id: a.arm_id, n: a.n }); msg(`flat calibration started: ${a.n} exposures, about ${Math.round(a.n * (a.ms / 1000 + 10.5) / 60 * 10) / 10} min`); }
   catch (e) { msg('flat calibration failed: ' + e.message, true); }
 };
-$('calCancel').onclick = async () => { showCalArm(null); await api('POST', '/disarm').catch(() => {}); };
+$('calCancel').onclick = async () => { showCalArm(null); await api('POST', '/disarm').catch(() => {}); msg('flat calibration cancelled'); closeMenus(true); };
 
 // ---------------------------------------------------------------- live events
 function setState(st) { const p = $('state'); p.textContent = st; p.className = 'pill ' + st; }

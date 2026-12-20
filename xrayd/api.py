@@ -371,6 +371,13 @@ def create_app(cfg=None):
         finally:
             hub.clients.discard(q)
 
+    @app.middleware('http')
+    async def ui_no_cache(request: Request, call_next):
+        resp = await call_next(request)
+        if request.url.path.startswith('/ui'):
+            resp.headers['Cache-Control'] = 'no-cache'          # always revalidate, so UI updates show on reload
+        return resp
+
     web = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
     if os.path.isdir(web):
         app.mount('/ui', StaticFiles(directory=web, html=True), name='ui')
