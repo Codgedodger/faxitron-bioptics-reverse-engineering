@@ -105,7 +105,7 @@
         <div title="Also take half as many exposures this many times longer, and merge them: dense parts get far less noise">HDR<select id="hdr"><option value="0">off</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
         <div>Tag<input type="text" id="tag" maxlength="40" placeholder="board"></div>
       </div>
-      <div class="note" id="hdrNote" style="margin-top:4px"></div>
+      <div class="note" id="hdrNote" style="margin-top:6px; white-space:pre-line"></div>
       <div class="row" style="margin-top:8px"><button class="primary" id="arm">Arm</button></div>
       <div id="armbox" class="armbox">
         <div style="margin-bottom:6px">Armed: <b id="armtxt"></b> · <span id="armleft"></span>s</div>
@@ -715,9 +715,17 @@ async function loadPresets() {
 const MS_MAX = () => (S.limits && S.limits.ms_max) || 15000;
 function hdrPlan() { const f = +$('hdr').value, ms = +$('ms').value, n = +$('frames').value; if (!f) return null;
   const long = Math.min(ms * f, MS_MAX()); return { long, n: Math.max(1, Math.floor(n / 2)), ok: long >= 1.5 * ms }; }
-function hdrNote() { const p = hdrPlan();
-  $('hdrNote').textContent = !p ? '' : p.ok ? `HDR adds ${p.n} × ${p.long} ms long exposures (about ${Math.round(p.n * (2 * p.long / 1000 + 4.7))} s more)`
-                                            : `HDR needs a shorter time: the long exposure is capped at ${MS_MAX()} ms`; }
+function expoEstimate() {          // open-beam signal predicted from the current flat (signal ~ mA x time x kV^2.8)
+  const c = S.cal; if (!c || c.source !== 'xrayd') return null;
+  return c.median_net * (+$('ma').value / c.ma) * (+$('ms').value / c.ms) * Math.pow(+$('kv').value / c.kv, 2.8);
+}
+function hdrNote() { const p = hdrPlan(), e = expoEstimate(), lines = [];
+  if (e) lines.push(e > 14000 ? `Open beam ≈ ${Math.round(e / 100) * 100}: the background will clip. Fine for a small dense part; for the whole board use about ${fmtMs(Math.floor(+$('ms').value * 12000 / e / 100) * 100)} or less.`
+                              : `Open beam ≈ ${Math.round(e / 100) * 100} counts (clips above about 14,000).`);
+  if (p) lines.push(p.ok ? `HDR adds ${p.n} × ${p.long} ms long exposures (about ${Math.round(p.n * (2 * p.long / 1000 + 4.7))} s more)`
+                         : `HDR needs a shorter time: the long exposure is capped at ${MS_MAX()} ms`);
+  $('hdrNote').textContent = lines.join('\n'); }
+for (const id of ['kv', 'ma']) $(id).addEventListener('input', hdrNote);
 for (const id of ['hdr', 'ms', 'frames']) $(id).addEventListener('input', hdrNote);
 let armed = null, armTimer = 0;
 function showArm(a) {
@@ -765,6 +773,7 @@ for (const id of ['kv', 'ma', 'ms', 'frames', 'hdr']) $(id).addEventListener('in
 
 // ---------------------------------------------------------------- flat calibration
 function showCal(c) {
+  S.cal = c; if (typeof hdrNote === 'function') hdrNote();
   if (!c || c.source !== 'xrayd') { $('calInfo').innerHTML = '<span>Current flat</span><b>none yet</b>'; $('calSum').textContent = 'no flat'; return; }
   const t = (c.version || '').replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d).*/, '$3/$2 $4:$5');
   $('calInfo').innerHTML = `<span>Current flat</span><b>${c.kv} kV · ${c.ma} mA · ${fmtMs(c.ms)} × ${c.frames}</b>

@@ -234,6 +234,21 @@ def create_app(cfg=None):
                                      'X-Scale': repr(SCALE), 'X-Frames': str(m.get('frames', 1)),
                                      'Cache-Control': 'private, max-age=86400'})
 
+    @app.post(r + '/shots/{sid}/reprocess', dependencies=[Depends(auth)])
+    def shot_reprocess(sid: str):
+        """Correct the shot's raw frames again with the current code and calibration; clears cached views."""
+        m = shot_or_404(sid); d = store.shot_dir(sid)
+        if ctl.state != 'idle' and ctl.last_shot == sid: raise HTTPException(409, 'shot in progress')
+        raw = store.load_array(sid, 'raw.tif'); dark = store.load_array(sid, 'dark.tif')
+        t = time.time(); T, open_net = imaging.process(raw, dark)
+        store.save_array(sid, 'image.tif', T)
+        for f in os.listdir(d):
+            if f.startswith('data-') or f.startswith('view-'): os.remove(os.path.join(d, f))
+        m.update(processed=True, open_net=round(open_net, 1), process_s=round(time.time() - t, 2),
+                 reprocessed=time.strftime('%Y-%m-%dT%H:%M:%S%z'), calibration=imaging.info)
+        m.pop('shape', None); store.write_meta(sid, m)
+        return m
+
     @app.patch(r + '/shots/{sid}', dependencies=[Depends(auth)])
     def shot_patch(sid: str, b: ShotPatch):
         """Per-shot settings the operator can change afterwards: geometric magnification, a note."""

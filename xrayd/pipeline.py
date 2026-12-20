@@ -170,12 +170,23 @@ def scale_dark(dark_a: np.ndarray, t_a: float, offset: np.ndarray, t_off: float,
 
 
 # ----------------------------------------------------------------- main process
+def saturation_level(raw: np.ndarray, dark: np.ndarray, cal) -> float | None:
+    """Gain-corrected signal at which pixels clip, or None if nothing saturated."""
+    sat = (raw >= DETECTOR_MAX) & ~cal.defects
+    if sat.sum() < 50:
+        return None
+    return float(np.median(((DETECTOR_MAX - dark.astype(np.float32)) / cal.gain)[sat]))
+
+
 def process(raw: np.ndarray, dark: np.ndarray, cal: Calibration, geo: SensorGeometry,
             balance_modules: bool = True, despeckle_k: float = 5.0) -> np.ndarray:
     """Return linear transmission image (float32, ~1.0 = open beam), output geometry."""
     x = raw.astype(np.float32) - dark.astype(np.float32)
     x = x / cal.gain
-    x[raw >= DETECTOR_MAX] = np.nan                     # saturated -> repair later
+    c = saturation_level(raw, dark, cal)
+    if c is not None:                                   # saturated pixels saw at least the open beam:
+        x = np.minimum(x, c)                            # clamp to one level, don't inpaint (inpainting
+                                                        # large clipped areas paints streaks across the image)
     x = np.where(cal.defects | stitch_mask(geo), np.nan, x)
     img, valid = to_output_geometry(x, geo)
     bad = ~valid | ~np.isfinite(img)

@@ -31,6 +31,7 @@ A request without a fresh `arm_id` cannot fire the tube. Limits come from the co
 | GET | `/shots/{id}/view.png` | `?mode=log\|linear&clahe=true&invert=false&lut=inferno\|jet\|turbo\|viridis\|hot\|bone&width=1536` | 8-bit display image, cached per setting |
 | GET | `/shots/{id}/data.bin` | `?denoise=1&deblur=1.5&equalize=2&detail=1&fine=0.5` (each 0–3) | gzip little-endian uint16 log attenuation for the viewer; attenuation = code × `X-Scale`, size in `X-Width`/`X-Height`. Cached per setting |
 | GET | `/shots/{id}/thumb.png` | | 360 px thumbnail |
+| POST | `/shots/{id}/reprocess` | | corrects the raw frames again with the current code and flat, clears cached views; returns the metadata |
 | PATCH | `/shots/{id}` | `{magnification, note}` | metadata. Geometric magnification (1–100) scales every mm measurement of the shot |
 | GET / PUT | `/shots/{id}/annotations` | list of `{type: ruler\|box\|text, a: [x, y], b: [x, y], text}` in image pixels | viewer notes, saved with the shot |
 | POST | `/shots/{id}/bga` | `{roi: [x0, y0, x1, y1], opts: {void_limit_pct, size_tol_pct, min_roundness, void_depth}}` | BGA inspection of one package (below), also saved as `bga.json` |

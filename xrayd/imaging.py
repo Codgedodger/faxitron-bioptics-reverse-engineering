@@ -31,6 +31,9 @@ class Imaging:
         """Returns (transmission image, net ADU of the open beam it is normalised to)."""
         T = xp.process(raw, dark, self.cal, self.geo)
         x = (raw.astype(np.float32) - dark) / self.cal.gain
+        c = xp.saturation_level(raw, dark, self.cal)
+        if c is not None:
+            x = np.minimum(x, c)
         open_net = float(np.percentile(x[~self.cal.defects], 99.5))
         return T, open_net
 
