@@ -8,7 +8,7 @@ Rules enforced here:
 - CX0 is sent after every exposure, on any error, on abort and on shutdown.
 - A dark frame with the same integration time is taken right after every exposure.
 """
-import threading, time, uuid, logging, traceback
+import os, threading, time, uuid, logging, traceback
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, cv2
 from . import pipeline as xp
@@ -33,13 +33,56 @@ class Controller:
         self.state, self.armed, self.last_error, self.last_shot = 'idle', None, None, None
         self.abort_evt = threading.Event()
         self.pool = ThreadPoolExecutor(1, thread_name_prefix='process')
-        self.gen = Generator(cfg.serial, log=lambda *a: log.debug(' '.join(map(str, a))))
-        self.gen_version = self.gen.query('RVER', 'TVER')
-        self.gen.send('CX0')
+        self.gen, self.gen_version, self.gen_error = None, None, None
+        self._open_generator()
         self.det = Detector(cfg.pci)
         self._dark_p99 = None
         threading.Thread(target=self._expiry_loop, daemon=True, name='arm-expiry').start()
-        log.info('generator %s, detector ready', self.gen_version)
+        threading.Thread(target=self._gen_watch, daemon=True, name='gen-watch').start()
+        log.info('generator %s, detector ready', self.gen_version or f'OFFLINE ({self.gen_error})')
+
+    # ---------------------------------------------------------------- generator link
+    # The service starts and serves the viewer without the generator; arming is refused until it is back.
+    def _open_generator(self):
+        try:
+            g = Generator(self.cfg.serial, log=lambda *a: log.debug(' '.join(map(str, a))))
+            self.gen_version = g.query('RVER', 'TVER'); g.send('CX0')
+            self.gen, self.gen_error = g, None
+            log.info('generator connected on %s: %s', self.cfg.serial, self.gen_version)
+            self.emit('generator', online=True, version=self.gen_version)
+        except Exception as e:
+            self.gen, self.gen_version = None, None
+            if str(e) != self.gen_error: log.warning('generator offline: %s', e)
+            self.gen_error = str(e)
+
+    def _drop_generator(self, why):
+        g, self.gen, self.gen_version, self.gen_error = self.gen, None, None, why
+        log.warning('generator lost: %s', why)
+        self.disarm('generator lost')
+        try: g and g.close()
+        except Exception: pass
+        self.emit('generator', online=False, error=why)
+
+    def _gen_watch(self):
+        while True:
+            time.sleep(3)
+            if self.state not in ('idle', 'armed', 'error'): continue
+            if self.gen is None:
+                if os.path.exists(self.cfg.serial): self._open_generator()
+            elif not os.path.exists(self.cfg.serial):
+                self._drop_generator(f'{self.cfg.serial} disappeared')
+
+    def _require_gen(self):
+        if self.gen is None:
+            raise RuntimeError(f'generator offline ({self.gen_error}); check its USB cable')
+        return self.gen
+
+    def _cx0(self):
+        """Beam-off command; never raises."""
+        try:
+            if self.gen: self.gen.send('CX0')
+        except Exception as e:
+            log.error('CX0 failed: %s', e)
 
     # ---------------------------------------------------------------- state
     def _set(self, state, **extra):
@@ -53,7 +96,7 @@ class Controller:
             'armed': None if not a else {k: a[k] for k in ('arm_id', 'kv', 'ma', 'ms')} | {
                 'expires_in': round(max(0.0, a['expires'] - time.time()), 1)},
             'last_shot': self.last_shot, 'last_error': self.last_error,
-            'generator': {'version': self.gen_version, 'port': self.cfg.serial},
+            'generator': {'online': self.gen is not None, 'version': self.gen_version, 'port': self.cfg.serial, 'error': self.gen_error},
             'detector': {'healthy': self.det.healthy, 'pci': self.cfg.pci},
             'calibration': {k: v for k, v in self.img.info.items() if k != 'mtf'} | ({'mtf50': self.img.info['mtf'].get('mtf50')} if self.img.info.get('mtf') else {}),
             'limits': vars(self.cfg.limits),
@@ -61,7 +104,7 @@ class Controller:
 
     # ---------------------------------------------------------------- generator
     def _gen_setup(self, kv, ma, ms):
-        g = self.gen
+        g = self._require_gen()
         for c in SETUP_CMDS:
             g.send(c); time.sleep(0.03)
         time.sleep(0.2); g.drain()
@@ -102,7 +145,7 @@ class Controller:
     def disarm(self, reason='disarmed'):
         if self.armed:
             self.armed = None
-            self.gen.send('CX0')
+            self._cx0()
             if self.state == 'armed':
                 self._set('idle', reason=reason)
 
@@ -116,7 +159,7 @@ class Controller:
     def abort(self):
         """Beam off now, whatever state we are in."""
         self.abort_evt.set()
-        self.gen.send('CX0')
+        self._cx0()
         self.disarm('aborted')
         self.emit('abort')
         log.warning('abort requested')
@@ -189,7 +232,7 @@ class Controller:
                 self._reopen_detector()
             self._set('idle' if self.det.healthy else 'error')
         finally:
-            self.gen.send('CX0')
+            self._cx0()
             self.hw.release()
 
     def _reopen_detector(self):
@@ -363,7 +406,7 @@ class Controller:
                   temporal_noise=round(float(np.std(frames[0].astype(np.float32) - frames[1]) / np.sqrt(2)), 1) if n > 1 else None)
 
     def shutdown(self):
-        try:
-            self.abort_evt.set(); self.gen.send('CX0'); self.gen.safe()
-        finally:
-            self.gen.close()
+        self.abort_evt.set()
+        if self.gen:
+            try: self.gen.send('CX0'); self.gen.safe()
+            finally: self.gen.close()
