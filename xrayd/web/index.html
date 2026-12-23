@@ -15,6 +15,8 @@
   .pill { padding:6px 14px; border-radius:99px; background:#222830; color:var(--dim); font-weight:700; font-size:13px; letter-spacing:.02em; min-width:64px; text-align:center; }
   .pill.armed { background:#4a3a12; color:var(--acc); } .pill.exposing { background:#5a1d20; color:#ffb4b6; }
   .pill.reading, .pill.processing { background:#163a4a; color:#9fe0ff; } .pill.error { background:var(--red); color:#fff; }
+  .badge { display:none; padding:6px 12px; border-radius:99px; background:var(--red); color:#fff; font-weight:700; font-size:13px; white-space:nowrap; }
+  .blocked { display:none; margin-top:6px; color:#ff9a9d; font-size:12px; }
   #msg { color:#b4bac2; flex:1; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #abort { padding:10px 18px; font-size:14px; letter-spacing:.04em; }
   #hdrFire { padding:10px 22px; font-size:15px; letter-spacing:.06em; display:none; animation:pulse 1.2s ease-in-out infinite; }
@@ -102,6 +104,8 @@
   <header>
     <h1>XRAYD</h1>
     <span id="state" class="pill">offline</span>
+    <span id="genBadge" class="badge" role="status">Generator offline</span>
+    <span id="detBadge" class="badge" role="status">Detector fault</span>
     <nav id="menus">
       <div class="menu" id="mCap"><button class="mbtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="8.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg><b>Capture</b><span class="sum" id="capSum"></span><i>▾</i></button>
         <div class="drop">
@@ -118,6 +122,7 @@
       </div>
       <div class="note" id="hdrNote" style="margin-top:6px; white-space:pre-line"></div>
       <div class="row" style="margin-top:8px"><button class="primary" id="arm">Arm</button></div>
+      <div class="blocked"></div>
       <div id="armbox" class="armbox">
         <div style="margin-bottom:6px">Armed: <b id="armtxt"></b> · <span id="armleft"></span>s</div>
         <div class="row"><button class="danger" id="fire">FIRE</button><button id="disarm">Cancel</button></div>
@@ -142,6 +147,7 @@
         <div>Frames<input type="number" id="cn" min="2" max="16" value="8"></div>
         <div style="grid-column:2/4; justify-content:flex-end"><button id="calArm">Arm flat calibration</button></div>
       </div>
+      <div class="blocked"></div>
       <div id="calBox" class="armbox">
         <div style="margin-bottom:6px">Flat armed: <b id="caltxt"></b> · <span id="calLeft"></span>s</div>
         <div class="row"><button class="danger" id="calGo">START FLAT</button><button id="calCancel">Cancel</button></div>
@@ -741,10 +747,31 @@ function hdrNote() { const p = hdrPlan(), e = expoEstimate(), lines = [];
 for (const id of ['kv', 'ma']) $(id).addEventListener('input', hdrNote);
 for (const id of ['hdr', 'ms', 'frames']) $(id).addEventListener('input', hdrNote);
 let armed = null, armTimer = 0;
+// Device health: arming and firing are disabled, with the reason shown, while a device or the service is down. ABORT never is.
+let online = false, devs = {};
+function blockReason() {
+  const g = devs.generator, d = devs.detector;
+  if (!online) return 'Not connected to xrayd';
+  if (g && g.online === false) return 'Generator offline: ' + (g.error || 'no link');
+  if (d && d.healthy === false) return 'Detector fault: ' + (d.error || 'not responding');
+  return '';
+}
+function updateDevices() {
+  const g = devs.generator, d = devs.detector, why = blockReason();
+  const gBad = online && g && g.online === false, dBad = online && d && d.healthy === false;
+  $('genBadge').style.display = gBad ? 'inline-block' : 'none'; $('genBadge').title = gBad ? g.error || '' : '';
+  $('detBadge').style.display = dBad ? 'inline-block' : 'none'; $('detBadge').title = dBad ? d.error || '' : '';
+  $('arm').disabled = !!armed || !!why; $('calArm').disabled = !!calArmed || !!why;
+  for (const id of ['fire', 'calGo', 'hdrFire']) $(id).disabled = !!why;
+  for (const id of ['arm', 'calArm', 'fire', 'calGo']) $(id).title = why;
+  $('hdrFire').title = why || 'Fire the armed exposure';
+  document.querySelectorAll('.blocked').forEach(e => { e.textContent = why; e.style.display = why ? 'block' : 'none'; });
+}
+function setDevices(m) { devs = { generator: m.generator, detector: m.detector }; updateDevices(); }
 function updateHdrFire() { const b = $('hdrFire'); b.style.display = (armed || calArmed) ? 'block' : 'none'; b.textContent = calArmed ? 'START FLAT' : 'FIRE'; }
 $('hdrFire').onclick = () => { if (armed) $('fire').click(); else if (calArmed) $('calGo').click(); };
 function showArm(a) {
-  armed = a; updateHdrFire(); $('armbox').style.display = a ? 'block' : 'none'; $('arm').disabled = !!a; clearInterval(armTimer);
+  armed = a; updateHdrFire(); $('armbox').style.display = a ? 'block' : 'none'; updateDevices(); clearInterval(armTimer);
   if (!a) return; const p = hdrPlan(); $('armtxt').textContent = `${a.kv} kV · ${a.ma} mA · ${a.ms} ms × ${$('frames').value}${p ? ` + HDR ${p.long} ms × ${p.n}` : ''}`;
   const end = Date.now() + a.expires_in * 1000;
   const tick = () => { const s = Math.max(0, (end - Date.now()) / 1000); $('armleft').textContent = s.toFixed(0); if (s <= 0) showArm(null); };
@@ -801,7 +828,7 @@ function showCal(c) {
 }
 let calArmed = null, calTimer = 0;
 function showCalArm(a) {
-  calArmed = a; updateHdrFire(); $('calBox').style.display = a ? 'block' : 'none'; $('calArm').disabled = !!a; clearInterval(calTimer);
+  calArmed = a; updateHdrFire(); $('calBox').style.display = a ? 'block' : 'none'; updateDevices(); clearInterval(calTimer);
   if (!a) return; $('caltxt').textContent = `${a.kv} kV · ${a.ma} mA · ${fmtMs(a.ms)} × ${a.n}`;
   const end = Date.now() + a.expires_in * 1000;
   const tick = () => { const s = Math.max(0, (end - Date.now()) / 1000); $('calLeft').textContent = s.toFixed(0); if (s <= 0) showCalArm(null); };
@@ -825,7 +852,8 @@ $('calCancel').onclick = async () => { showCalArm(null); await api('POST', '/dis
 function setState(st) { const p = $('state'); p.textContent = st; p.className = 'pill ' + st; }
 let lastShotSeen = null;
 function handleEvent(m) {
-  if (m.type === 'hello') { setState(m.status.state); const ls = m.status.last_shot;
+  if (m.type === 'devices') setDevices(m);
+  if (m.type === 'hello') { online = true; setDevices(m.status); setState(m.status.state); const ls = m.status.last_shot;
     if (ls && ls !== lastShotSeen) { lastShotSeen = ls; refreshShots(ls); } }      // a shot finished while we were away
   if (m.type === 'state') { setState(m.state);
     if (m.calibration === 'flat') msg(m.state === 'processing' ? 'flat calibration: building gain and blur maps' : `flat calibration: exposure ${m.frame || 1} of ${m.frames || '?'}`);
@@ -846,7 +874,7 @@ function connectEvents() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${API}/events`);
   ws.onopen = () => ws.send(JSON.stringify({ token: TOKEN }));
   ws.onmessage = ev => { try { handleEvent(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
-  ws.onclose = ev => { setState('offline'); if (ev.code === 4401) return showLogin(); setTimeout(connectEvents, 2000); };
+  ws.onclose = ev => { online = false; updateDevices(); setState('offline'); if (ev.code === 4401) return showLogin(); setTimeout(connectEvents, 2000); };
 }
 
 async function boot() {

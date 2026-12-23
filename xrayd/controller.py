@@ -8,7 +8,7 @@ Rules enforced here:
 - CX0 is sent after every exposure, on any error, on abort and on shutdown.
 - A dark frame with the same integration time is taken right after every exposure.
 """
-import threading, time, uuid, logging, traceback
+import os, threading, time, uuid, logging, traceback
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, cv2
 from . import pipeline as xp
@@ -39,12 +39,31 @@ class Controller:
         self.det = Detector(cfg.pci)
         self._dark_p99 = None
         threading.Thread(target=self._expiry_loop, daemon=True, name='arm-expiry').start()
+        threading.Thread(target=self._device_watch, daemon=True, name='device-watch').start()
         log.info('generator %s, detector ready', self.gen_version)
 
     # ---------------------------------------------------------------- state
     def _set(self, state, **extra):
         self.state = state
         self.emit('state', state=state, **extra)
+
+    def devices(self):
+        """Device health for the viewer. Reads flags only: sends nothing to the hardware."""
+        present, up = os.path.exists(self.cfg.serial), self.gen.link_up
+        gen_err = None if present and up else ('USB serial cable not detected' if not present else
+                  'link was lost and the cable is back: restart xrayd')
+        det_ok = self.det.healthy
+        return {'generator': {'online': gen_err is None, 'version': self.gen_version, 'port': self.cfg.serial, 'error': gen_err},
+                'detector': {'healthy': det_ok, 'pci': self.cfg.pci, 'error': None if det_ok else 'readout stalled'}}
+
+    def _device_watch(self):
+        last = None
+        while True:
+            d = self.devices()
+            if d != last:
+                if last is not None: log.warning('device status: %s', d)
+                self.emit('devices', **d); last = d
+            time.sleep(1)
 
     def status(self):
         a = self.armed
@@ -53,8 +72,7 @@ class Controller:
             'armed': None if not a else {k: a[k] for k in ('arm_id', 'kv', 'ma', 'ms')} | {
                 'expires_in': round(max(0.0, a['expires'] - time.time()), 1)},
             'last_shot': self.last_shot, 'last_error': self.last_error,
-            'generator': {'version': self.gen_version, 'port': self.cfg.serial},
-            'detector': {'healthy': self.det.healthy, 'pci': self.cfg.pci},
+            **self.devices(),
             'calibration': {k: v for k, v in self.img.info.items() if k != 'mtf'} | ({'mtf50': self.img.info['mtf'].get('mtf50')} if self.img.info.get('mtf') else {}),
             'limits': vars(self.cfg.limits),
         }

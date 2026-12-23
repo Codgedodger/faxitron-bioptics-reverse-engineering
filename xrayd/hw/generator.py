@@ -6,7 +6,7 @@ class Generator:
         self.log = log
         self.s = serial.Serial(port, 19200, timeout=0.05)
         self.q = queue.Queue(); self.alive = True
-        threading.Thread(target=self._reader, daemon=True).start()
+        self.reader = threading.Thread(target=self._reader, daemon=True); self.reader.start()
         self.s.write(CR); time.sleep(0.1)            # wake the link; the first byte after open gets lost
         self.drain()
     def _reader(self):
@@ -18,6 +18,10 @@ class Generator:
                 frame = frame.lstrip(ESC)
                 msg = ACK if frame == b'\x06' else frame.decode('ascii', 'replace')
                 if msg: self.q.put((time.time(), msg)); self.log('RX', msg)
+    @property
+    def link_up(self):
+        """False once the serial port has gone away: the reader thread ends on the first read error."""
+        return self.reader.is_alive()
     def drain(self):
         while not self.q.empty(): self.q.get_nowait()
     def send(self, cmd):
